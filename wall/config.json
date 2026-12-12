@@ -1,0 +1,15 @@
+{
+    "adjust": [
+        0,
+        0,
+        0,
+        0
+    ],
+    "blur": 1,
+    "dim": 0,
+    "gap": 8,
+    "image": "~/Downloads/hans-kuPm6_LNRC0-unsplash.jpg",
+    "outline": "#aa959ba4",
+    "outlineWidth": 2,
+    "rounding": 5
+}

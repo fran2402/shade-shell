@@ -1,0 +1,2 @@
+# fingerprint for the lock screen (Lock.qml), next to the password
+auth required pam_fprintd.so

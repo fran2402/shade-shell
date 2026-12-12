@@ -1,0 +1,11 @@
+neo_color_version 1
+; neo's palette for the idle screen's rain (Idle.qml): background (-1 = the terminal's, which stays
+; see-through and frosted), then dark -> bright (head).
+; index,R,G,B with R,G,B in 0..1000. kitty ignores the RGB: Idle.qml sets these slots' colours
+; on the kitty panel (-o colorNN=...), so only the indices matter here
+-1,0,0,0
+22,30,80,50
+28,45,120,75
+34,60,165,100
+71,85,215,130
+114,120,280,170
