@@ -43,8 +43,8 @@ Item {
     x: Math.max(0, Math.min(surface.width - width, it.x || 0)) + dx
     y: Math.max(0, Math.min(surface.height - height, it.y || 0)) + dy
     z: dragging ? 10 : 0
-    width: shown && loader.item ? loader.item.width : 0
-    height: shown && loader.item ? loader.item.height : 0
+    width: shown ? widget.width : 0
+    height: shown ? widget.height : 0
     opacity: parking ? 0.45 : 1
 
     function dragTo(ddx, ddy, p) {
@@ -76,62 +76,16 @@ Item {
     }
 
     // ---- the widget
-    Loader {
-        id: loader
+    DeskWidget {
+        id: widget
+        desk: di.desk
+        itemId: di.itemId
+        host: di
         active: di.shown
-        sourceComponent: ({ weather: weatherC, calendar: calendarC, mail: mailC, tasks: tasksC,
-                            folder: folderC, note: noteC, clock: clockC, system: systemC, battery: batteryC,
-                            media: mediaC, timer: timerC, github: githubC, word: wordC, clip: clipC, apps: appsC,
-                            updates: updatesC, net: netC, sky: skyC, countdown: countdownC, photo: photoC })[di.it.kind] || null
-    }
-    Component {
-        id: weatherC
-        WeatherCard {
-            width: di.wantW || 372; limit: di.wantH
-            w: di.desk.weather; rain: di.desk.rain
-            relocatable: true; relocating: di.desk.relocating
-            onRelocate: di.desk.relocateWeather()
-            clickable: true
-            onClicked: di.desk.openWeather()
-        }
-    }
-    Component { id: calendarC; CalendarCard { width: di.wantW || 372; limit: di.wantH; desk: di.desk } }
-    Component { id: mailC; MailCard { width: di.wantW || 372; limit: di.wantH; desk: di.desk } }
-    Component { id: tasksC; TasksCard { width: di.wantW || 320; limit: di.wantH } }
-    // the newer ones: default width from the kind, height their own until resized
-    readonly property real defW: (kind.size || [300])[0]
-    Component { id: clockC; ClockCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: systemC; SystemCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: batteryC; BatteryCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: mediaC; MediaCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: timerC; TimerCard { width: di.wantW || di.defW; limit: di.wantH || di.kind.size[1] } }
-    Component { id: githubC; GitHubCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: wordC; WordCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: clipC; ClipCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: appsC; AppsCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: updatesC; UpdatesCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: netC; NetCard { width: di.wantW || di.defW; limit: di.wantH } }
-    Component { id: skyC; SkyCard { width: di.wantW || di.defW; limit: di.wantH; desk: di.desk } }
-    Component { id: countdownC; CountdownCard { width: di.wantW || di.defW; limit: di.wantH; desk: di.desk; itemId: di.itemId } }
-    Component { id: photoC; PhotoCard { width: di.wantW || di.defW; height: di.wantH || di.kind.size[1]; desk: di.desk; itemId: di.itemId } }
-    Component {
-        id: folderC
-        Item {
-            readonly property real s: di.wantW > 0 ? di.wantW / 76 : 1
-            width: Math.round(76 * s); height: Math.round(72 * s)
-            Folder {
-                scale: parent.s; transformOrigin: Item.TopLeft
-                name: di.it.name || ""; path: di.it.path || ""; icon: Glass.ic[di.it.icon] || Glass.ic.folder
-            }
-        }
-    }
-    Component {
-        id: noteC
-        NoteCard {
-            desk: di.desk; itemId: di.itemId; host: di
-            width: di.rw > 0 ? di.rw : implicitWidth
-            height: di.rh > 0 ? di.rh : implicitHeight
-        }
+        wantW: di.wantW
+        wantH: di.wantH
+        rw: di.rw
+        rh: di.rh
     }
 
     // ---- where it will land

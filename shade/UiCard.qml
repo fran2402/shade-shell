@@ -26,8 +26,10 @@ UiPanel {
         anchors.margins: card.pad
         spacing: 10
     }
+    // under the content: a button inside the card keeps its own clicks
     MouseArea {
         anchors.fill: parent
+        z: -1
         enabled: card.clickable
         cursorShape: Qt.PointingHandCursor
         onClicked: card.clicked()

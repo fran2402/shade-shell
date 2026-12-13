@@ -9,6 +9,7 @@ import Quickshell.Hyprland
 // (a ghost shows where it lands) or tap it to drop it at the first free spot; drag a desk widget
 // onto the tray to take it off. Parked notes and folders keep their contents; the bin deletes
 // them for good (tap twice). Esc, or a tap outside the tray and the desk, closes it.
+// A widget off the desk shows as itself (DeskWidget, live and scaled down), its name under it.
 EdgePopup {
     id: tray
     required property var desk
@@ -17,7 +18,7 @@ EdgePopup {
     screen: desk.trayScreen
     edge: "bottom"
     along: fb.L + (fb.W - fb.L - fb.R) / 2
-    bodyDepth: 228
+    bodyDepth: 312
     bodyLength: Math.max(480, Math.min(1100, fb.W - fb.L - fb.R - 2 * Glass.s5 - 2 * Glass.popFillet))
     pad: Glass.padX
     namespace: "shade-tray"
@@ -35,6 +36,7 @@ EdgePopup {
 
     readonly property rect area: Qt.rect(fb.L, fb.T, fb.W - fb.L - fb.R, fb.H - fb.T - fb.B)
     readonly property var parked: desk.items.filter(it => !it.on && desk.kinds[it.kind])
+    readonly property real tileH: 196
 
     // ---- one entry: a parked widget ({id}) or a new one ({kind})
     component Entry: Rectangle {
@@ -54,13 +56,53 @@ EdgePopup {
                                      : !entry.id ? (kind.about || "as many as you like")
                                      : kind.online && !tray.desk.online ? "shows when online"
                                      : kind.about || "widget"
-        Layout.preferredWidth: 236
+        // a parked widget: its preview tile; a new one: a row
+        readonly property bool preview: !!entry.id
+        Layout.preferredWidth: preview ? 220 : 236
         Layout.alignment: Qt.AlignTop
-        implicitHeight: 52
+        implicitHeight: preview ? tray.tileH : 52
         radius: Glass.rControl
         color: drag.pressed ? Glass.selBg : drag.containsMouse ? Glass.hoverBg : Glass.rowBg
         UiReveal {}
+        // the widget itself, live (input off: the tile drags it), scaled to fit above its name
+        Item {
+            id: box
+            visible: en.preview
+            x: Glass.s2; y: Glass.s2
+            width: parent.width - Glass.s2 * 2
+            height: parent.height - Glass.s2 * 2 - cap.height - Glass.s1
+            DeskWidget {
+                id: pv
+                anchors.centerIn: parent
+                desk: tray.desk
+                itemId: en.entry.id || ""
+                active: en.preview && tray.open && (!en.kind.online || tray.desk.online)
+                enabled: false
+                wantW: en.it.w || 0
+                wantH: en.it.h || 0
+                scale: width > 0 && height > 0 ? Math.min(box.width / width, box.height / height, 0.8) : 1
+            }
+            // nothing to show (offline, or still loading): its icon
+            Ph {
+                anchors.centerIn: parent
+                visible: pv.width === 0
+                icon: Glass.ic[en.kind.icon] || Glass.ic.squaresFour
+                size: 34
+                color: Glass.textFaint
+            }
+        }
+        GText {
+            id: cap
+            visible: en.preview
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Glass.s2 }
+            horizontalAlignment: Text.AlignHCenter
+            text: en.title + (en.kind.online && !tray.desk.online ? " · shows when online" : "")
+            color: Glass.textMuted
+            font.pixelSize: Glass.fsSmall
+            elide: Text.ElideRight
+        }
         RowLayout {
+            visible: !en.preview
             anchors.fill: parent
             anchors.leftMargin: Glass.s2
             anchors.rightMargin: Glass.s2
@@ -115,8 +157,9 @@ EdgePopup {
         // delete a parked note / folder for good: tap twice
         Rectangle {
             visible: en.lasting
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: Glass.s2 }
+            anchors { right: parent.right; top: parent.top; margins: Glass.s1 }
             width: 30; height: 30; radius: Glass.rControl
+            z: 2
             property bool armed: false
             color: armed ? Glass.soft(Glass.red, 0.25) : bin.containsMouse ? Glass.hoverBg : "transparent"
             Timer { id: disarm; interval: 2500; onTriggered: parent.armed = false }
@@ -180,7 +223,7 @@ EdgePopup {
                         spacing: Glass.s2
                         UiSection { icon: Glass.ic.stack; label: "Off the desk"; note: tray.parked.length || "" }
                         GridLayout {
-                            rows: 2
+                            rows: 1
                             flow: GridLayout.TopToBottom
                             rowSpacing: Glass.s2; columnSpacing: Glass.s2
                             UiNote { visible: tray.parked.length === 0; Layout.preferredWidth: 236; text: "Everything is on the desk." }

@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 
 // Calendar widget (Desk.qml): the date and month on the left, up next (scrolls) on the right.
-// A click opens the shade.
+// A click opens shade organizer's calendar.
 UiCard {
     id: cal
     required property var desk
@@ -15,7 +15,7 @@ UiCard {
     readonly property bool showNext: wide || room >= leftH + 16 + 70
 
     clickable: true
-    onClicked: desk.shell.setOpen(true)
+    onClicked: desk.openCalendar()
     GridLayout {
         Layout.fillWidth: true
         Layout.fillHeight: cal.limit > 0

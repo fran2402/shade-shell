@@ -70,6 +70,8 @@ UiCard {
             height: mailList.rowH
             HoverHandler { id: rowHover }
             Rectangle { anchors.fill: parent; anchors.leftMargin: -6; anchors.rightMargin: -6; radius: 4; color: rowHover.hovered ? Glass.hoverBg : "transparent"; UiReveal { area: row } }
+            // a click on the mail opens it in shade organizer (the buttons on the right keep theirs)
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: desk.mailOpen(row.modelData) }
             RowLayout {
                 anchors.fill: parent
                 spacing: 10
