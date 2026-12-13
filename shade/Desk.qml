@@ -3,10 +3,11 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 // Desktop widgets, macOS style: weather (WeatherCard), calendar (CalendarCard), mail (MailCard),
 // tasks (TasksCard), folders (Folder) and sticky notes (NoteCard). Each is a DeskItem placed on a
-// 24 px grid of the screen (DeskSurface: one full-screen window per screen, input only where
+// grid of the screen, its step the space between windows (DeskSurface: one full-screen window per screen, input only where
 // the widgets are). They sit on the wallpaper (Bottom layer, under windows), frosted like the
 // shade; the blur itself comes from hyprland's "shade-blur" layer rule (namespace shade-desk).
 // SUPER+R opens the widget tray (DeskTray, out of the bottom frame edge) and with it edit mode:
@@ -156,7 +157,26 @@ Scope {
     Timer { id: eventsSoon; interval: 800; onTriggered: eventsProc.load() }
 
     // ================= layout
-    readonly property int cell: 24
+    // the grid step = the space between two tiled windows (2 × Hyprland's gaps_in), read live; it is also
+    // the least room left between widgets, and between them and the frame
+    property int cell: 8
+    Process {
+        id: gapsProc
+        running: true
+        command: ["hyprctl", "getoption", "general:gaps_in", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const o = JSON.parse(text), n = parseInt(o.css !== undefined ? o.css : o.int);
+                    if (n >= 0) desk.cell = Math.max(2, 2 * n);
+                } catch (e) {}
+            }
+        }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) { if (event.name === "configreloaded") gapsProc.running = true; }
+    }
     function snap(v) { return Math.round(v / cell) * cell; }
     readonly property var items: store.items || []
     readonly property var kinds: ({
@@ -187,13 +207,13 @@ Scope {
         else update(id, { on: false });
     }
     function addNote(near) {
-        add({ kind: "note", screen: near.screen, x: near.x + cell * 2, y: near.y + cell * 2, w: 264, h: 216, color: near.color || "yellow", text: "" });
+        add({ kind: "note", screen: near.screen, x: near.x + 48, y: near.y + 48, w: 264, h: 216, color: near.color || "yellow", text: "" });
     }
 
     // widget sizes as drawn (not saved): free-spot search and the tray's drag ghost
     property var sizes: ({})
     function sizeOf(it) { return sizes[it.id] || { w: kinds[it.kind].size[0], h: kinds[it.kind].size[1] }; }
-    // the first free grid spot from the item's corner of the frame (tl / tr / br); heights are at
+    // the first free grid spot (a cell clear of the others) from the item's corner of the frame (tl / tr / br); heights are at
     // least the kind's usual one, so a card still loading doesn't get a neighbour too close
     function boxOf(o) {
         const z = sizeOf(o);
@@ -212,7 +232,7 @@ Scope {
             const x = fromRight ? snap(x0 + (cols - 1 - c) * cell) : x0 + c * cell;
             for (let r = 0; r < rows; r++) {
                 const y = fromBottom ? snap(y0 + (rows - 1 - r) * cell) : y0 + r * cell;
-                if (!busy.some(b => x < b.x + b.w + cell / 2 && b.x < x + w + cell / 2 && y < b.y + b.h + cell / 2 && b.y < y + h + cell / 2))
+                if (!busy.some(b => x < b.x + b.w + cell && b.x < x + w + cell && y < b.y + b.h + cell && b.y < y + h + cell))
                     return { x: x, y: y };
             }
         }

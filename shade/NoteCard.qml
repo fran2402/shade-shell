@@ -30,8 +30,8 @@ Rectangle {
     implicitWidth: Math.round(pw)
     implicitHeight: Math.round(ph)
     function saveSize() {
-        pw = Math.max(desk.cell * 8, desk.snap(pw));
-        ph = Math.max(desk.cell * 5, desk.snap(ph));
+        pw = Math.max(desk.kinds.note.min[0], desk.snap(pw));
+        ph = Math.max(desk.kinds.note.min[1], desk.snap(ph));
         desk.update(itemId, { w: pw, h: ph });
     }
 

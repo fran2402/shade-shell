@@ -82,14 +82,19 @@ PanelWindow {
             id: grid
             readonly property rect r: surf.area
             x: r.x; y: r.y; width: r.width; height: r.height
+            readonly property int cell: surf.desk.cell
             onRChanged: requestPaint()
+            onCellChanged: requestPaint()
+            // a faint dot on every cell, a brighter one every 6th so the fine grid stays readable
             onPaint: {
-                const g = getContext("2d"), c = surf.desk.cell;
+                const g = getContext("2d"), c = cell;
                 g.reset();
-                g.fillStyle = Qt.rgba(1, 1, 1, 0.22);
                 for (let x = Math.ceil(r.x / c) * c; x < r.x + r.width; x += c)
-                    for (let y = Math.ceil(r.y / c) * c; y < r.y + r.height; y += c)
+                    for (let y = Math.ceil(r.y / c) * c; y < r.y + r.height; y += c) {
+                        const major = (x / c) % 6 === 0 && (y / c) % 6 === 0;
+                        g.fillStyle = major ? Qt.rgba(1, 1, 1, 0.28) : Qt.rgba(1, 1, 1, 0.09);
                         g.fillRect(x - r.x - 1, y - r.y - 1, 2, 2);
+                    }
             }
         }
     }

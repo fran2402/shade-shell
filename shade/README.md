@@ -86,7 +86,7 @@ Conservation mode (battery) writes to sysfs through `pkexec`, so it asks for you
 
 macOS-style widgets on the wallpaper (layer `bottom`, under windows), same glass, outline and
 rounding as the shade; blurred by the `shade-blur` layer rule (namespace `shade-desk`).
-Each widget is a `DeskItem.qml` on a 24 px grid of one full-screen `DeskSurface.qml` per screen;
+Each widget is a `DeskItem.qml` on a grid as fine as the space between windows (2 × Hyprland gaps_in) of one full-screen `DeskSurface.qml` per screen;
 the layout is `~/.local/share/shade/desk.json` (`{items: [{id, kind, on, screen, x, y, …}]}`).
 
 Editing: SUPER+R opens the widget tray (`DeskTray.qml`, out of the bottom frame edge) and puts the

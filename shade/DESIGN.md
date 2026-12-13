@@ -107,7 +107,7 @@ blur, dim, outline).
 Domain widgets (`Folder`, `DeskIcon`, graphs, `MonthGrid`, `WsMap` …) are built from these and
 live next to the screens that use them.
 
-**The desk** — `Desk.qml` owns the layout (`desk.json`, 24 px grid `Desk.cell`, `kinds` table: name,
+**The desk** — `Desk.qml` owns the layout (`desk.json`, grid `Desk.cell` = 2 × Hyprland gaps_in, `kinds` table: name,
 icon, once/online, usual size, corner) and edit mode (`editing` = the `DeskTray` is open). A new
 desk widget: a card file, a `kinds` entry and a `Component` in `DeskItem.qml`'s loader map; the
 tray, drag, grid and parking come with it. Edit mode lifts `DeskSurface` to the Top layer.

@@ -61,8 +61,8 @@ Item {
     }
     // on the grid, inside the wallpaper frame
     readonly property rect area: surface.area
-    readonly property real landX: Math.max(desk.snap(area.x + desk.cell / 2), Math.min(desk.snap(area.x + area.width - width - desk.cell / 2), desk.snap(x)))
-    readonly property real landY: Math.max(desk.snap(area.y + desk.cell / 2), Math.min(desk.snap(area.y + area.height - height - desk.cell / 2), desk.snap(y)))
+    readonly property real landX: Math.max(Math.ceil((area.x + desk.cell) / desk.cell) * desk.cell, Math.min(Math.floor((area.x + area.width - width - desk.cell) / desk.cell) * desk.cell, desk.snap(x)))
+    readonly property real landY: Math.max(Math.ceil((area.y + desk.cell) / desk.cell) * desk.cell, Math.min(Math.floor((area.y + area.height - height - desk.cell) / desk.cell) * desk.cell, desk.snap(y)))
 
     // ---- size: reported for free-spot search and the tray's ghost; a widget not placed yet asks for a spot
     onWidthChanged: report()
