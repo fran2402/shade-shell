@@ -109,8 +109,10 @@ live next to the screens that use them.
 
 **The desk** — `Desk.qml` owns the layout (`desk.json`, grid `Desk.cell` = 2 × Hyprland gaps_in, `kinds` table: name,
 icon, once/online, usual size, corner) and edit mode (`editing` = the `DeskTray` is open). A new
-desk widget: a card file, a `kinds` entry and a `Component` in `DeskItem.qml`'s loader map; the
-tray, drag, grid and parking come with it. Edit mode lifts `DeskSurface` to the Top layer.
+desk widget: a card file, a `kinds` entry (with `about`, `min`, and `once` if there is only one) and
+a `Component` in `DeskItem.qml`'s loader map; the tray, drag, grid, resize and parking come with
+it, and `offerKinds()` parks a new one-of kind in the tray. Cards read `UiCard.limit` / `room` and
+choose what fits (no clipping at `min`); a card fetches its own data while it is on the desk. Edit mode lifts `DeskSurface` to the Top layer.
 
 **The on-screen keyboard** — `Osk.qml` (rows, modifiers, store, window) + `OskBoard.qml` (one board:
 tools strip, keys, per-finger touch, hold choices); output through `scripts/osk.py`.

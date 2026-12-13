@@ -1,14 +1,25 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 
 // GitHub widget (Desk.qml): your 4 most recently committed local repos with branch and state,
 // and the last 26 weeks of contributions as a heatmap with total and streak.
-// Click opens the GitHub profile.
+// Click opens the GitHub profile. A desk widget: fetches itself (every 30 min); short, it keeps
+// the repos that fit and drops the heatmap; the heatmap's squares follow the width.
 //   gh: output of scripts/github.py
 UiCard {
     id: card
     property var gh: ({})
+    Process {
+        id: fetch
+        command: ["python3", Quickshell.shellDir + "/scripts/github.py"]
+        stdout: StdioCollector { onStreamFinished: { try { card.gh = JSON.parse(text); } catch (e) {} } }
+    }
+    Timer { interval: 30 * 60000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!fetch.running) fetch.running = true }
+    readonly property real heatH: legend.implicitHeight + heatHead.implicitHeight + 7 * (heat.cell + 3) + 3 * spacing + 1
+    readonly property bool showHeat: limit <= 0 || room >= 24 + 22 + heatH
+    readonly property int repoRows: limit <= 0 ? 4 : Math.max(0, Math.floor((room - 24 - (showHeat ? heatH + spacing : 0)) / 26))
     Layout.preferredWidth: 356            // two squares and the gap between them
     clickable: !!gh.user
     onClicked: Quickshell.execDetached(["xdg-open", "https://github.com/" + gh.user])
@@ -35,7 +46,7 @@ UiCard {
     UiTitle { icon: Glass.ic.branch; title: "Repositories"; context: card.gh.user || "" }
 
     Repeater {
-        model: card.gh.repos || []
+        model: (card.gh.repos || []).slice(0, card.repoRows)
         RowLayout {
             required property var modelData
             Layout.fillWidth: true
@@ -58,9 +69,11 @@ UiCard {
         }
     }
 
-    UiHair {}
+    UiHair { visible: card.showHeat && card.repoRows > 0 }
 
     RowLayout {
+        id: heatHead
+        visible: card.showHeat
         Layout.fillWidth: true
         GText { text: "LAST 26 WEEKS"; color: Glass.textMuted; font.pixelSize: Glass.fs(11); font.letterSpacing: 11 * 0.16 }
         Item { Layout.fillWidth: true }
@@ -70,8 +83,9 @@ UiCard {
     // one column per week, Monday … Sunday down
     Grid {
         id: heat
+        visible: card.showHeat
         readonly property int cols: Math.max(1, (card.gh.weeks || []).length)
-        readonly property real cell: (card.width - 32 + 3) / 26 - 3
+        readonly property real cell: Math.min(18, (card.width - 2 * card.pad + 3) / cols - 3)
         Layout.fillWidth: true
         rows: 7
         flow: Grid.TopToBottom
@@ -89,6 +103,8 @@ UiCard {
     }
 
     RowLayout {
+        id: legend
+        visible: card.showHeat
         Layout.fillWidth: true
         spacing: 5
         GText { font.weight: Font.DemiBold; text: "less"; color: Glass.textFaint; font.pixelSize: Glass.fs(10) }
@@ -102,4 +118,5 @@ UiCard {
     }
 
     UiNote { visible: !!card.gh.error; text: card.gh.error || ""; color: Glass.red }
+    Item { Layout.fillHeight: true }
 }

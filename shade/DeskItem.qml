@@ -80,7 +80,9 @@ Item {
         id: loader
         active: di.shown
         sourceComponent: ({ weather: weatherC, calendar: calendarC, mail: mailC, tasks: tasksC,
-                            folder: folderC, note: noteC })[di.it.kind] || null
+                            folder: folderC, note: noteC, clock: clockC, system: systemC, battery: batteryC,
+                            media: mediaC, timer: timerC, github: githubC, word: wordC, clip: clipC, apps: appsC,
+                            updates: updatesC, net: netC, sky: skyC, countdown: countdownC, photo: photoC })[di.it.kind] || null
     }
     Component {
         id: weatherC
@@ -89,11 +91,29 @@ Item {
             w: di.desk.weather; rain: di.desk.rain
             relocatable: true; relocating: di.desk.relocating
             onRelocate: di.desk.relocateWeather()
+            clickable: true
+            onClicked: di.desk.openWeather()
         }
     }
     Component { id: calendarC; CalendarCard { width: di.wantW || 372; limit: di.wantH; desk: di.desk } }
     Component { id: mailC; MailCard { width: di.wantW || 372; limit: di.wantH; desk: di.desk } }
     Component { id: tasksC; TasksCard { width: di.wantW || 320; limit: di.wantH } }
+    // the newer ones: default width from the kind, height their own until resized
+    readonly property real defW: (kind.size || [300])[0]
+    Component { id: clockC; ClockCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: systemC; SystemCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: batteryC; BatteryCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: mediaC; MediaCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: timerC; TimerCard { width: di.wantW || di.defW; limit: di.wantH || di.kind.size[1] } }
+    Component { id: githubC; GitHubCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: wordC; WordCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: clipC; ClipCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: appsC; AppsCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: updatesC; UpdatesCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: netC; NetCard { width: di.wantW || di.defW; limit: di.wantH } }
+    Component { id: skyC; SkyCard { width: di.wantW || di.defW; limit: di.wantH; desk: di.desk } }
+    Component { id: countdownC; CountdownCard { width: di.wantW || di.defW; limit: di.wantH; desk: di.desk; itemId: di.itemId } }
+    Component { id: photoC; PhotoCard { width: di.wantW || di.defW; height: di.wantH || di.kind.size[1]; desk: di.desk; itemId: di.itemId } }
     Component {
         id: folderC
         Item {

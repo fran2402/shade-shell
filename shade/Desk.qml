@@ -6,15 +6,17 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // Desktop widgets, macOS style: weather (WeatherCard), calendar (CalendarCard), mail (MailCard),
-// tasks (TasksCard), folders (Folder) and sticky notes (NoteCard). Each is a DeskItem placed on a
+// tasks (TasksCard), folders (Folder), sticky notes (NoteCard), and in the tray until you drag them
+// out: clock, system, battery, now playing, timer, GitHub, word of the day, clipboard, apps,
+// updates, network, sun & moon, countdowns and photo frames (their *Card.qml; `kinds` below). Each is a DeskItem placed on a
 // grid of the screen, its step the space between windows (DeskSurface: one full-screen window per screen, input only where
 // the widgets are). They sit on the wallpaper (Bottom layer, under windows), frosted like the
 // shade; the blur itself comes from hyprland's "shade-blur" layer rule (namespace shade-desk).
 // SUPER+R opens the widget tray (DeskTray, out of the bottom frame edge) and with it edit mode:
 // the desk rises over the windows on a dimmed, gridded backdrop; drag a widget to move it (it
 // snaps to the grid), onto the tray (or its − badge) to take it off the desk, and from the
-// tray back out. Weather, calendar, mail and tasks exist once; folders and notes come out of the
-// tray as often as you like (a new folder asks which one in shade-files).
+// tray back out. Most widgets exist once; folders, notes, countdowns and photo frames come out of
+// the tray as often as you like (a new folder asks which one in shade-files).
 // Layout: ~/.local/share/shade/desk.json {items: [{id, kind, on, screen, x, y, …kind fields}]},
 // on = on the desk (false = parked in the tray); x < 0 = not placed yet (first free grid spot).
 //   data: scripts/weather.py (15 min), scripts/rain.py (5 min, the idle screen's rain radar too),
@@ -51,6 +53,8 @@ Scope {
     }
     function mailCheck() { mailProc.load(); }
     function openMail() { Quickshell.execDetached(["shade-organizer", "--mail"]); }
+    function openCalendar() { Quickshell.execDetached(["shade-organizer", "--calendar"]); }
+    function openWeather() { Quickshell.execDetached(["shade-weather"]); }
     readonly property string home: Quickshell.env("HOME")
     readonly property string todayIso: Qt.formatDate(now, "yyyy-MM-dd")
 
@@ -180,10 +184,24 @@ Scope {
     function snap(v) { return Math.round(v / cell) * cell; }
     readonly property var items: store.items || []
     readonly property var kinds: ({
-        weather: { name: "Weather", icon: "wPartly", once: true, online: true, size: [372, 480], min: [264, 96], place: "tl" },
-        calendar: { name: "Calendar", icon: "calendar", once: true, online: true, size: [372, 220], min: [192, 96], place: "tl" },
-        mail: { name: "Mail", icon: "envelope", once: true, online: true, size: [372, 400], min: [264, 96], place: "tl" },
-        tasks: { name: "Tasks", icon: "listChecks", once: true, size: [320, 200], min: [216, 96], place: "br" },
+        weather: { name: "Weather", about: "now, days, hours, rain", icon: "wPartly", once: true, online: true, size: [372, 480], min: [264, 96], place: "tl" },
+        calendar: { name: "Calendar", about: "month and up next", icon: "calendar", once: true, online: true, size: [372, 220], min: [192, 96], place: "tl" },
+        mail: { name: "Mail", about: "recent messages", icon: "envelope", once: true, online: true, size: [372, 400], min: [264, 96], place: "tl" },
+        tasks: { name: "Tasks", about: "a to-do list", icon: "listChecks", once: true, size: [320, 200], min: [216, 96], place: "br" },
+        clock: { name: "Clock", about: "time, date, face, progress", icon: "clock", once: true, size: [264, 112], min: [192, 112], place: "tr" },
+        system: { name: "System", about: "processor, memory, heat, disk", icon: "gauge", once: true, size: [300, 160], min: [216, 144], place: "tr" },
+        battery: { name: "Battery", about: "charge, time left, devices", icon: "batteryHigh", once: true, size: [264, 120], min: [216, 96], place: "tr" },
+        media: { name: "Now playing", about: "cover, track, controls", icon: "music", once: true, size: [340, 156], min: [216, 72], place: "bl" },
+        timer: { name: "Timer", about: "countdown ring with a chime", icon: "hourglass", once: true, size: [200, 200], min: [152, 152], place: "br" },
+        github: { name: "GitHub", about: "repos and contributions", icon: "branch", once: true, online: true, size: [372, 300], min: [240, 104], place: "tr" },
+        word: { name: "Word of the day", about: "from Wiktionary", icon: "quotes", once: true, online: true, size: [340, 200], min: [216, 128], place: "tl" },
+        clip: { name: "Clipboard", about: "recent copies, tap to copy", icon: "clipboard", once: true, size: [320, 236], min: [216, 72], place: "bl" },
+        apps: { name: "Apps", about: "your most used, tap to start", icon: "apps", once: true, size: [336, 206], min: [104, 120], place: "bl" },
+        updates: { name: "Updates", about: "pending packages, upgrade", icon: "package", once: true, size: [300, 220], min: [216, 80], place: "br" },
+        net: { name: "Network", about: "connection and speed", icon: "network", once: true, size: [300, 104], min: [216, 88], place: "tr" },
+        sky: { name: "Sun & moon", about: "daylight, moon phase", icon: "moon", once: true, online: true, size: [340, 170], min: [216, 168], place: "tr" },
+        countdown: { name: "Countdown", about: "days until a date", icon: "flag", size: [240, 148], min: [168, 120], place: "tl" },
+        photo: { name: "Photo frame", about: "pictures from a folder", icon: "image", size: [320, 240], min: [120, 96], place: "tl" },
         folder: { name: "Folder", icon: "folderPlus", size: [76, 72], min: [48, 45], max: [192, 182], place: "tr" },
         note: { name: "Sticky note", icon: "noteBlank", size: [264, 216], min: [192, 120], place: "tl" }
     })
@@ -292,6 +310,11 @@ Scope {
         const at = { screen: scr, x: Math.max(0, snap(x - sz.w / 2)), y: Math.max(0, snap(y - Math.min(sz.h / 2, cell))) };
         if (entry.id) update(entry.id, Object.assign({ on: true }, at));
         else if (entry.kind === "note") add(Object.assign({ kind: "note", w: 264, h: 216, color: "yellow", text: "" }, at));
+        else if (entry.kind === "countdown") {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+            add(Object.assign({ kind: "countdown", label: "Countdown", date: Qt.formatDate(d, "yyyy-MM-dd"), from: todayIso }, at));
+        }
+        else if (entry.kind === "photo") add(Object.assign({ kind: "photo" }, at));
         // the chooser is a normal window: edit mode ends so the desk drops back under the windows
         else if (entry.kind === "folder") { chooser.at = at; chooser.running = true; setEditing(false); }
     }
@@ -330,6 +353,7 @@ Scope {
         atomicWrites: true
         onAdapterUpdated: writeAdapter()
         onLoadFailed: error => { if (error === FileViewError.FileNotFound) desk.migrate(); }
+        onLoaded: desk.offerKinds()
         JsonAdapter {
             id: store
             property var items: []
@@ -355,6 +379,13 @@ Scope {
         } catch (e) {}
         Quickshell.execDetached(["mkdir", "-p", home + "/.local/share/shade"]);
         store.items = out;
+        offerKinds();
+    }
+    // a one-of widget the layout doesn't have yet (a new kind) waits in the tray, off the desk
+    function offerKinds() {
+        const missing = Object.keys(kinds).filter(k => kinds[k].once && !items.some(it => it.kind === k));
+        if (missing.length)
+            store.items = items.concat(missing.map(k => ({ id: k, kind: k, on: false, x: -1, y: -1 })));
     }
     FileView {
         id: oldNotes

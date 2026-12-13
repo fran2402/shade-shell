@@ -101,6 +101,16 @@ the 12-hour graph, rain and conditions (those need ≥ 330 px of width); the cal
 beside the month when wide, under it when narrow and tall, and drops the month when short; mail
 shows as many messages as fit; tasks scroll; folders scale. The weather's ↻ beside the place looks
 the location up again (`weather.py --relocate`).
+More widgets wait in the tray (off the desk until you drag them out), each fitting what its size
+allows: **Clock** (time, date, week; an analog face above or beside it, day / week / year bars),
+**System** (processor, memory, heat, disk; the last 10 min as lines), **Battery** (charge ring,
+time left, draw; other UPower devices), **Now playing** (cover, track, controls, position),
+**Timer**, **GitHub** (repos; the contribution heatmap), **Word of the day**, **Clipboard** (recent
+clipse entries, tap to copy), **Apps** (your most launched, tap to start), **Updates** (pending
+packages, Upgrade), **Network** (Wi-Fi, address, down / up; the last 2 min), **Sun & moon**
+(daylight, moon phase, arcs across the sky). Under *New*, as many as you like: **Countdown** (tap
+its name or date to change it) and **Photo frame** (a picture from a folder every 10 min, tap for
+the next; hover for the folder button).
 The positions below are the first layout (from the old fixed corners); each is placed at the
 first free grid spot from its corner until you move it.
 

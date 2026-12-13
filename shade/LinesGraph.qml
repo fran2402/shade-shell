@@ -12,6 +12,7 @@ Canvas {
     property real hi: 95
     property real limit: NaN
     property string limitLabel: ""
+    property string waitText: "collecting… one point every 30 s"
 
     implicitHeight: 110
     onSamplesChanged: requestPaint()
@@ -57,7 +58,7 @@ Canvas {
             ctx.font = Glass.canvasFont(9);
             ctx.fillStyle = Glass.tick;
             ctx.textAlign = "center";
-            ctx.fillText("collecting… one point every 30 s", width / 2, (top + bottom) / 2);
+            ctx.fillText(waitText, width / 2, (top + bottom) / 2);
         }
     }
 }

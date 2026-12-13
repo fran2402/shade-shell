@@ -17,7 +17,7 @@ EdgePopup {
     screen: desk.trayScreen
     edge: "bottom"
     along: fb.L + (fb.W - fb.L - fb.R) / 2
-    bodyDepth: 168
+    bodyDepth: 228
     bodyLength: Math.max(480, Math.min(1100, fb.W - fb.L - fb.R - 2 * Glass.s5 - 2 * Glass.popFillet))
     pad: Glass.padX
     namespace: "shade-tray"
@@ -42,14 +42,18 @@ EdgePopup {
         property var entry: ({})
         readonly property var it: entry.id ? tray.desk.find(entry.id) || ({}) : ({})
         readonly property var kind: tray.desk.kinds[entry.kind] || ({})
-        readonly property bool lasting: !!entry.id && (entry.kind === "note" || entry.kind === "folder")
+        readonly property bool lasting: !!entry.id && !kind.once
         readonly property string title: entry.kind === "folder" && it.name ? it.name
                                        : entry.kind === "note" && entry.id ? ((it.text || "").trim().split("\n")[0] || "Sticky note")
+                                       : entry.kind === "countdown" && entry.id ? (it.label || "Countdown")
+                                       : entry.kind === "photo" && entry.id ? "Photos · " + (it.path || "Pictures").split("/").pop()
                                        : entry.id ? kind.name : "New " + kind.name.toLowerCase()
         readonly property string sub: entry.kind === "folder" && it.path ? it.path.replace(Quickshell.env("HOME"), "~")
                                      : entry.kind === "note" && entry.id ? "sticky note"
-                                     : !entry.id ? "as many as you like"
-                                     : kind.online && !tray.desk.online ? "shows when online" : "widget"
+                                     : entry.kind === "countdown" && entry.id ? (it.date || "countdown")
+                                     : !entry.id ? (kind.about || "as many as you like")
+                                     : kind.online && !tray.desk.online ? "shows when online"
+                                     : kind.about || "widget"
         Layout.preferredWidth: 236
         Layout.alignment: Qt.AlignTop
         implicitHeight: 52
@@ -160,19 +164,25 @@ EdgePopup {
                         Layout.alignment: Qt.AlignTop
                         spacing: Glass.s2
                         UiSection { icon: Glass.ic.plus; label: "New" }
-                        RowLayout {
-                            spacing: Glass.s2
+                        GridLayout {
+                            rows: 2
+                            flow: GridLayout.TopToBottom
+                            rowSpacing: Glass.s2; columnSpacing: Glass.s2
                             Entry { entry: ({ kind: "note" }) }
                             Entry { entry: ({ kind: "folder" }) }
+                            Entry { entry: ({ kind: "countdown" }) }
+                            Entry { entry: ({ kind: "photo" }) }
                         }
                     }
-                    Rectangle { Layout.preferredHeight: 72; Layout.alignment: Qt.AlignTop; Layout.preferredWidth: 1; Layout.leftMargin: Glass.s2; Layout.rightMargin: Glass.s2; color: Glass.divider }
+                    Rectangle { Layout.preferredHeight: 132; Layout.alignment: Qt.AlignTop; Layout.preferredWidth: 1; Layout.leftMargin: Glass.s2; Layout.rightMargin: Glass.s2; color: Glass.divider }
                     ColumnLayout {
                         Layout.alignment: Qt.AlignTop
                         spacing: Glass.s2
                         UiSection { icon: Glass.ic.stack; label: "Off the desk"; note: tray.parked.length || "" }
-                        RowLayout {
-                            spacing: Glass.s2
+                        GridLayout {
+                            rows: 2
+                            flow: GridLayout.TopToBottom
+                            rowSpacing: Glass.s2; columnSpacing: Glass.s2
                             UiNote { visible: tray.parked.length === 0; Layout.preferredWidth: 236; text: "Everything is on the desk." }
                             Repeater {
                                 model: tray.parked
