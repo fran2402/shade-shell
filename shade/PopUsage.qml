@@ -6,8 +6,7 @@ import Quickshell.Io
 // Usage popover (design v2; identity: green). Hero: cpu · ram · temp · disk and RAM + CPU over
 // the last 5 min. Left: per-thread CPU, core clocks over 10 min, top processes (sort by cpu or
 // mem; click one, then "End" sends SIGTERM). Right: memory breakdown and biggest holders, disk
-// I/O and temperatures over the last hour, a treemap of what fills ~ (orange: untouched for
-// 30 days). Live data: scripts/sampler.py; treemap: scripts/treemap.py.
+// I/O and temperatures over the last hour. Live data: scripts/sampler.py.
 ColumnLayout {
     id: us
 
@@ -45,17 +44,11 @@ ColumnLayout {
         }
     }
     Process { id: killer; onExited: us.refresh() }
-    property var tree: ({ items: [] })
     readonly property real peak5: Math.max(0, ...(m.load || []).map(x => x[2]))
     readonly property var memParts: [["apps", d.mem.apps, Pal.primary], ["cache", d.mem.cache, Pal.secondary],
                                      ["buffers", d.mem.buffers, Pal.tertiary], ["free", d.mem.free, Glass.ctrl]]
     readonly property var tempNow: m.temps.length ? m.temps[m.temps.length - 1] : []
     function rate(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB/s" : b >= 1e6 ? (b / 1e6).toFixed(1) + " MB/s" : Math.round(b / 1e3) + " kB/s"; }
-    Process {
-        id: treeProc
-        command: ["python3", us.pop.dir + "/scripts/treemap.py"]
-        stdout: StdioCollector { onStreamFinished: { try { us.tree = JSON.parse(text); } catch (e) {} } }
-    }
     // live metrics from scripts/sampler.py (started by shell.qml), read while the panel is open
     FileView {
         path: us.active ? Quickshell.env("XDG_RUNTIME_DIR") + "/shade/metrics.json" : ""
@@ -75,7 +68,7 @@ ColumnLayout {
         }
     }
     Timer { interval: 2000; repeat: true; running: us.active; onTriggered: us.refresh() }
-    onActiveChanged: if (active) { status = ""; picked = ""; refresh(); if (!treeProc.running) treeProc.running = true; }
+    onActiveChanged: if (active) { status = ""; picked = ""; refresh(); }
 
     readonly property real tempCpu: us.d.cpu.temp !== null && us.d.cpu.temp !== undefined ? us.d.cpu.temp : NaN
 
@@ -353,32 +346,6 @@ ColumnLayout {
                         swatch: modelData[2]
                         text: modelData[0] + (v !== undefined && v !== null ? " " + Math.round(v) + "°" : "")
                     }
-                }
-            }
-
-            UiHair {}
-
-            UiSection {
-                icon: Glass.ic.treemap; tint: Pal.usage; label: "~ treemap"
-                note: us.d.disk.total ? us.gb(us.d.disk.used).replace(/\.\d+$/, "") + " / " + Math.round(us.d.disk.total / 1e9) + " GB" : ""
-            }
-            GText { font.weight: Font.DemiBold; visible: !(us.tree.items || []).length; Layout.fillWidth: true; text: us.tree.error || "measuring ~ …"; color: Glass.textFaint; font.pixelSize: Glass.fs(11); wrapMode: Text.Wrap }
-            Treemap {
-                id: treemap
-                visible: (us.tree.items || []).length > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: 120
-                items: us.tree.items || []
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-                UiLegend { swatch: Glass.orange; text: "untouched > 30 d" }
-                Item { Layout.fillWidth: true }
-                GText { font.weight: Font.Bold;
-                    text: treemap.hovered ? treemap.hovered.name + " " + treemap.human(treemap.hovered.size)
-                                          : (us.tree.total ? "~ " + treemap.human(us.tree.total) : "")
-                    color: treemap.hovered ? Glass.textPrimary : Glass.textFaint; font.pixelSize: Glass.fs(10)
                 }
             }
         }
