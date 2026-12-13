@@ -86,7 +86,18 @@ Conservation mode (battery) writes to sysfs through `pkexec`, so it asks for you
 
 macOS-style widgets on the wallpaper (layer `bottom`, under windows), same glass, outline and
 rounding as the shade; blurred by the `shade-blur` layer rule (namespace `shade-desk`).
-Each corner is a `DeskWindow.qml`.
+Each widget is a `DeskItem.qml` on a 24 px grid of one full-screen `DeskSurface.qml` per screen;
+the layout is `~/.local/share/shade/desk.json` (`{items: [{id, kind, on, screen, x, y, …}]}`).
+
+Editing: SUPER+R opens the widget tray (`DeskTray.qml`, out of the bottom frame edge) and puts the
+desk in edit mode — it rises over the windows on a dimmed, frosted, dotted grid. Drag a widget to
+move it (it snaps; an outline shows where it lands), drag it onto the tray or tap its − badge to
+take it off the desk, drag (or tap) a tray entry to put it back. Weather, calendar, mail and
+tasks exist once; new sticky notes and folders come out of the tray endlessly (a new folder asks
+which one in `shade-files --choose folder`). Parked notes and folders keep their contents; the bin
+in the tray deletes them (tap twice). Esc, or a tap on the empty backdrop, ends editing.
+The positions below are the first layout (from the old fixed corners); each is placed at the
+first free grid spot from its corner until you move it.
 
 - Top left — Weather (`WeatherCard.qml`; `scripts/weather.py`, Open-Meteo + its air-quality
   API, every 15 min): now; the next 12 hours as a graph with a y axis (`MetricGraph.qml`) —
@@ -109,19 +120,35 @@ Each corner is a `DeskWindow.qml`.
   paperclip / star icons; hover a row for mark read, star / unstar (`mail.py seen|flag ACCOUNT
   UID`) and open (that message in Gmail for the Gmail account, otherwise Herald); ↻ checks
   now, ⧉ opens Herald.
-- Top right — Folders (`Folder.qml`): Downloads, Documents, Nextcloud, Projects, thesis; click
-  opens it in elio (kitty). Edit the list at the bottom of `Desk.qml`.
+- Top right — Folders (`Folder.qml`, in the theme's white): Downloads, Documents, Nextcloud,
+  Projects, thesis; click opens it in shade-files. Add more from the tray.
 - Bottom right — Tasks (`TasksCard.qml`): click the field, type, Enter. Click the box to tick,
   × to delete, "clear done". Saved in `~/.local/share/shade/tasks.json`.
-- Anywhere — Sticky notes (`Stickies.qml`, `StickyNote.qml`): drag by the top strip, resize from
+- Anywhere — Sticky notes (`NoteCard.qml`): drag by the top strip (snaps to the grid), resize from
   the bottom-right corner, click to type. Hover the strip for colours (yellow, orange, green,
-  blue, pink), + for another note, × twice to delete (the last note is emptied instead).
+  blue, pink), + for another note, × twice to delete.
   Out of editing (Esc / click away) a note shows rendered Markdown with LaTeX maths (`$…$`, `$$…$$`,
   `\(…\)`, `\[…\]`): pandoc + `scripts/notemath.lua` (latex + dvipng, cached in `~/.cache/shade/math`);
   click it to edit the source.
-  Saved in `~/.local/share/shade/stickies.json`. Tint strength: the two `Qt.rgba(win.tint…)`
-  lines in `StickyNote.qml`.
+  Saved in the desk layout (the old `stickies.json` was migrated once). Tint strength: the two
+  `Qt.rgba(note.tint…)` lines in `NoteCard.qml`.
 - New `.qml` files need a full restart (`qs -c shade kill; qs -c shade -d`); edits hot-reload.
+
+## On-screen keyboard (Osk.qml)
+
+For the touchscreen: SUPER+ALT+K, the bar's keyboard module, or `qs -c shade ipc call osk toggle`.
+Floats over every app (layer `overlay`, never takes the keyboard focus, so keys land in the window
+you were typing in). Keys go through `scripts/osk.py`, a uinput keyboard ("shade-osk") that
+Hyprland treats as real: Ctrl / Alt / Super shortcuts and Hyprland's binds work; characters the US
+layout can't type (accents) go through wtype.
+- Full board (`OskBoard.qml`): grip moves it, the corner resizes it (sideways = width, up = taller
+  keys). The split button turns it into two thumb halves in the bottom corners (grip moves them up /
+  down, corner resizes). Size, mode and place: `~/.local/share/shade/osk.json`.
+- Shift, Ctrl, Alt, Super: tap = for the next key, tap twice = locked, again = off (shown on the
+  strip). Caps lock locks Shift. Esc, Tab, Delete, arrows on the board.
+- Hold a key for more (slide to one, let go): accents on letters, F1–F12 on the digit row, symbols,
+  Home / End / PgUp / PgDn on the arrows, ` ~ on Esc. Backspace, Delete, Space and arrows repeat.
+- Multi-touch: every finger is tracked, so rolled two-thumb typing keeps every key.
 
 ## Live metrics (scripts/sampler.py)
 
@@ -140,8 +167,7 @@ Left: per-thread CPU, **Load · 5 min** (`LoadGraph.qml`: RAM area + CPU % line)
 (`CoreHeat.qml`: 16 threads × 10 min), top processes. Right: **Memory** (apps / cache / buffers /
 free bar, the 4 biggest holders), **Disk I/O · nvme0** (`DiskIOGraph.qml`: read up, write down,
 60 min, peak, busiest process), **Temperatures** (`LinesGraph.qml`: cpu / gpu / ssd, 60 min,
-85° line; no fan sensor on this laptop), **~ treemap** (`Treemap.qml`, `scripts/treemap.py`: one
-`du` pass over ~, cached an hour; orange = untouched 30 days; hover for size).
+85° line; no fan sensor on this laptop).
 
 ## Wi-Fi popover — Latency · 30 min (`LatencyDots.qml`): a 1.5 px line per host, a failed try breaks it (red tick); loss %.
 

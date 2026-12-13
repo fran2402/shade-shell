@@ -30,7 +30,7 @@ Scope {
     readonly property var defaults: ({
         top: { start: ["window"], end: ["volume", "wifi", "battery", "clock"] },
         side: { start: ["workspaces"], end: ["lock", "restart", "shutdown"] },
-        bottom: { start: ["media"], end: ["tray", "tools", "cpu", "temp", "memory", "disk", "power", "updates"] },
+        bottom: { start: ["media"], end: ["keyboard", "tray", "tools", "cpu", "temp", "memory", "disk", "power", "updates"] },
         hidden: []
     })
     readonly property var layout: {
@@ -192,7 +192,7 @@ Scope {
             return ({ window: windowMod, workspaces: workspacesMod, volume: volumeMod, wifi: wifiMod,
                       battery: batteryMod, clock: clockMod, tray: trayMod, tools: toolsMod, media: mediaMod,
                       cpu: cpuMod, temp: tempMod, memory: memoryMod, disk: diskMod, power: powerMod,
-                      updates: updatesMod, lock: lockMod, restart: restartMod, shutdown: shutdownMod })[id] || null;
+                      updates: updatesMod, keyboard: keyboardMod, lock: lockMod, restart: restartMod, shutdown: shutdownMod })[id] || null;
         }
 
         // ---- the focused window's title (this screen's) ----
@@ -499,6 +499,16 @@ Scope {
                 value: BarData.updates
                 tint: Glass.yellow
                 onClicked: BarData.upgrade()
+            }
+        }
+
+        // ---- the on-screen keyboard (Osk.qml), for the touchscreen ----
+        Component {
+            id: keyboardMod
+            BarItem {
+                bar: win
+                onClicked: win.host.shell.osk.setOpen(!win.host.shell.osk.open)
+                BarIcon { icon: Glass.ic.keyboard; color: win.host.shell.osk.open ? Pal.primary : Glass.textPrimary }
             }
         }
 

@@ -1,0 +1,120 @@
+import QtQuick
+import Quickshell
+
+// One widget on the desk (DeskSurface), at its grid place from the desk layout (Desk.qml).
+// In edit mode a cover takes its input: drag it anywhere (it lands on the grid, the outline shows
+// where), onto the tray to take it off the desk, or tap its − badge. A note's own strip drags it
+// the same way at any time. A widget not placed yet takes the first free spot from its corner.
+Item {
+    id: di
+    required property string itemId
+    required property var desk
+    required property var surface
+
+    readonly property var it: desk.find(itemId) || ({})
+    readonly property var kind: desk.kinds[it.kind] || ({})
+    readonly property bool shown: !kind.online || desk.online
+
+    // live drag offset (screen px); written back, snapped, on release
+    property real dx: 0
+    property real dy: 0
+    property bool dragging: false
+    property bool parking: false            // over the tray: let go to take it off the desk
+
+    visible: shown && it.x >= 0
+    // kept on the screen (a layout from a bigger screen)
+    x: Math.max(0, Math.min(surface.width - width, it.x || 0)) + dx
+    y: Math.max(0, Math.min(surface.height - height, it.y || 0)) + dy
+    z: dragging ? 10 : 0
+    width: shown && loader.item ? loader.item.width : 0
+    height: shown && loader.item ? loader.item.height : 0
+    opacity: parking ? 0.45 : 1
+
+    function dragTo(ddx, ddy, p) {
+        dragging = true;
+        dx = ddx; dy = ddy;
+        parking = desk.overTray(surface.screenName, p);
+        desk.parkHover = parking;
+    }
+    function dragEnd(p) {
+        if (desk.overTray(surface.screenName, p)) desk.park(itemId);
+        else desk.update(itemId, { x: landX, y: landY });
+        dx = 0; dy = 0;
+        dragging = false; parking = false; desk.parkHover = false;
+    }
+    // on the grid, inside the wallpaper frame
+    readonly property rect area: surface.area
+    readonly property real landX: Math.max(desk.snap(area.x + desk.cell / 2), Math.min(desk.snap(area.x + area.width - width - desk.cell / 2), desk.snap(x)))
+    readonly property real landY: Math.max(desk.snap(area.y + desk.cell / 2), Math.min(desk.snap(area.y + area.height - height - desk.cell / 2), desk.snap(y)))
+
+    // ---- size: reported for free-spot search and the tray's ghost; a widget not placed yet asks for a spot
+    onWidthChanged: report()
+    onHeightChanged: report()
+    readonly property bool unplaced: it.x !== undefined && it.x < 0
+    onUnplacedChanged: report()
+    Component.onCompleted: report()
+    function report() {
+        if (width > 0 && height > 0) desk.sizes[itemId] = { w: width, h: height };
+        if (width > 0 && unplaced) desk.wantPlace();
+    }
+
+    // ---- the widget
+    Loader {
+        id: loader
+        active: di.shown
+        sourceComponent: ({ weather: weatherC, calendar: calendarC, mail: mailC, tasks: tasksC,
+                            folder: folderC, note: noteC })[di.it.kind] || null
+    }
+    Component { id: weatherC; WeatherCard { width: 372; w: di.desk.weather; rain: di.desk.rain } }
+    Component { id: calendarC; CalendarCard { width: 372; desk: di.desk } }
+    Component { id: mailC; MailCard { width: 372; desk: di.desk } }
+    Component { id: tasksC; TasksCard { width: 320 } }
+    Component { id: folderC; Folder { name: di.it.name || ""; path: di.it.path || ""; icon: Glass.ic[di.it.icon] || Glass.ic.folder } }
+    Component { id: noteC; NoteCard { desk: di.desk; itemId: di.itemId; host: di } }
+
+    // ---- where it will land
+    Rectangle {
+        visible: di.dragging && !di.parking
+        x: di.landX - di.x; y: di.landY - di.y
+        width: di.width; height: di.height
+        z: -1
+        radius: Glass.rWindow
+        color: Glass.soft(Pal.primary, 0.10)
+        border.width: Glass.selOutline
+        border.color: Glass.soft(Pal.primary, 0.8)
+    }
+
+    // ---- edit mode: the cover that drags it, and the − badge
+    MouseArea {
+        anchors.fill: parent
+        z: 5
+        enabled: di.desk.editing
+        visible: enabled
+        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        property point start
+        onPressed: m => start = mapToItem(null, m.x, m.y)
+        onPositionChanged: m => {
+            const p = mapToItem(null, m.x, m.y);
+            if (di.dragging || Math.abs(p.x - start.x) + Math.abs(p.y - start.y) > 4)
+                di.dragTo(p.x - start.x, p.y - start.y, p);
+        }
+        onReleased: m => { if (di.dragging) di.dragEnd(mapToItem(null, m.x, m.y)); }
+    }
+    Rectangle {
+        z: 6
+        visible: di.desk.editing && !di.dragging
+        x: -width / 3; y: -height / 3
+        width: 26; height: 26; radius: 13
+        color: badge.pressed ? Glass.red : Glass.panelSolid
+        border.width: Glass.borderWidth
+        border.color: Glass.border
+        Ph { anchors.centerIn: parent; icon: Glass.ic.minus; size: 14; color: Glass.textPrimary }
+        MouseArea {
+            id: badge
+            anchors.fill: parent
+            anchors.margins: -6
+            cursorShape: Qt.PointingHandCursor
+            onClicked: di.desk.park(di.itemId)
+        }
+    }
+}

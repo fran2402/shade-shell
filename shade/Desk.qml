@@ -4,11 +4,18 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 
-// Desktop widgets, macOS style. Top left: weather (WeatherCard), then calendar (date, month,
-// up next) and mail (the 5 newest, read or not) under it. Top right: folders (Folder). Bottom
-// right: tasks (TasksCard). They sit on the wallpaper (Bottom layer, under windows),
-// frosted like the shade: same glass, outline and rounding; the blur itself comes from
-// hyprland's "shade-blur" layer rule (namespace shade-desk).
+// Desktop widgets, macOS style: weather (WeatherCard), calendar (CalendarCard), mail (MailCard),
+// tasks (TasksCard), folders (Folder) and sticky notes (NoteCard). Each is a DeskItem placed on a
+// 24 px grid of the screen (DeskSurface: one full-screen window per screen, input only where
+// the widgets are). They sit on the wallpaper (Bottom layer, under windows), frosted like the
+// shade; the blur itself comes from hyprland's "shade-blur" layer rule (namespace shade-desk).
+// SUPER+R opens the widget tray (DeskTray, out of the bottom frame edge) and with it edit mode:
+// the desk rises over the windows on a dimmed, gridded backdrop; drag a widget to move it (it
+// snaps to the grid), onto the tray (or its − badge) to take it off the desk, and from the
+// tray back out. Weather, calendar, mail and tasks exist once; folders and notes come out of the
+// tray as often as you like (a new folder asks which one in shade-files).
+// Layout: ~/.local/share/shade/desk.json {items: [{id, kind, on, screen, x, y, …kind fields}]},
+// on = on the desk (false = parked in the tray); x < 0 = not placed yet (first free grid spot).
 //   data: scripts/weather.py (15 min), scripts/rain.py (5 min, the idle screen's rain radar too),
 //   scripts/events.py (5 min), scripts/mail.py (3 min, Herald's accounts)
 Scope {
@@ -41,6 +48,7 @@ Scope {
         if (it.acct && it.uid) Quickshell.execDetached(["shade-organizer", "--message", it.acct + ":" + it.uid]);
         else openMail();
     }
+    function mailCheck() { mailProc.load(); }
     function openMail() { Quickshell.execDetached(["shade-organizer", "--mail"]); }
     readonly property string home: Quickshell.env("HOME")
     readonly property string todayIso: Qt.formatDate(now, "yyyy-MM-dd")
@@ -133,227 +141,199 @@ Scope {
     }
     Timer { id: eventsSoon; interval: 800; onTriggered: eventsProc.load() }
 
-    // sticky notes: anywhere on the first screen, dragged / resized / recoloured on the note
-    Stickies { shell: desk.shell }
+    // ================= layout
+    readonly property int cell: 24
+    function snap(v) { return Math.round(v / cell) * cell; }
+    readonly property var items: store.items || []
+    readonly property var kinds: ({
+        weather: { name: "Weather", icon: "wPartly", once: true, online: true, size: [372, 480], place: "tl" },
+        calendar: { name: "Calendar", icon: "calendar", once: true, online: true, size: [372, 220], place: "tl" },
+        mail: { name: "Mail", icon: "envelope", once: true, online: true, size: [372, 400], place: "tl" },
+        tasks: { name: "Tasks", icon: "listChecks", once: true, size: [320, 200], place: "br" },
+        folder: { name: "Folder", icon: "folderPlus", size: [76, 72], place: "tr" },
+        note: { name: "Sticky note", icon: "noteBlank", size: [264, 216], place: "tl" }
+    })
+    // note tints for the frosted glass: saturated, so a thin layer of them still reads as the colour
+    readonly property var noteColors: ({
+        yellow: "#ffd23f", orange: "#ff8c42", green: "#5ee07a", blue: "#3d9bff", pink: "#ff5fa8"
+    })
+    function tintOf(c) { return noteColors[c] || (/^#[0-9a-fA-F]{6}$/.test(c || "") ? c : noteColors.yellow); }
 
-    Variants {
-        model: Quickshell.screens
+    function find(id) { return items.find(n => n.id === id) || null; }
+    function update(id, patch) { store.items = items.map(n => n.id === id ? Object.assign({}, n, patch) : n); }
+    function add(it) { store.items = items.concat([Object.assign({ id: Date.now().toString(36) + Math.floor(Math.random() * 1e4), on: true }, it)]); }
+    function remove(id) { store.items = items.filter(n => n.id !== id); }
+    function primaryScreen() { return Quickshell.screens.length ? Quickshell.screens[0].name : ""; }
+    function onScreen(it, name) { return it.on && (it.screen || primaryScreen()) === name; }
+    // off the desk into the tray; an empty note has nothing worth keeping
+    function park(id) {
+        const it = find(id);
+        if (!it) return;
+        if (it.kind === "note" && !(it.text || "").trim()) remove(id);
+        else update(id, { on: false });
+    }
+    function addNote(near) {
+        add({ kind: "note", screen: near.screen, x: near.x + cell * 2, y: near.y + cell * 2, w: 264, h: 216, color: near.color || "yellow", text: "" });
+    }
 
-        Scope {
-            id: scr
-            required property var modelData
-
-            // ================= top left: weather; calendar, mail below
-            // (only while online: offline the window is destroyed, not just hidden)
-            LazyLoader {
-                active: desk.online
-                DeskWindow {
-                    screen: scr.modelData
-                    anchors { top: true; left: true }
-                    margins { top: 28; left: 24 }       // inside the wall frame
-
-                    WeatherCard { w: desk.weather; rain: desk.rain }
-
-                    // ---------------- calendar: date and month on the left, up next (scrolls) on the right
-                    UiCard {
-                        clickable: true
-                        onClicked: desk.shell.setOpen(true)
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 16
-                            ColumnLayout {
-                                id: calLeft
-                                Layout.alignment: Qt.AlignTop
-                                Layout.preferredWidth: 150
-                                Layout.fillWidth: false     // layouts fill by default; leave the rest to up next
-                                spacing: 0
-                                GText { text: Qt.formatDate(desk.now, "dddd").toUpperCase(); color: Pal.primary; font.pixelSize: Glass.fs(11); font.letterSpacing: 11 * 0.16 }
-                                RowLayout {
-                                    spacing: 8
-                                    GText { text: desk.now.getDate(); color: Glass.textPrimary; font.pixelSize: Glass.fs(34); font.weight: Font.ExtraBold }
-                                    GText {
-                                        Layout.fillWidth: true
-                                        text: desk.todayCount === 0 ? "No events today" : desk.todayCount + (desk.todayCount === 1 ? " event today" : " events today")
-                                        color: Glass.textMuted
-                                        font.pixelSize: Glass.fs(11)
-                                        wrapMode: Text.Wrap
-                                    }
-                                }
-                                MonthGrid { Layout.fillWidth: true; Layout.topMargin: 6; shell: desk.shell }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                spacing: 6
-                                UiNote { visible: !!desk.events.error; text: desk.events.error || ""; color: Glass.red }
-                                UiNote { visible: !desk.events.error && desk.upNext.length === 0; text: "Nothing in the next week" }
-                                ListView {
-                                    id: upNextList
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    clip: true
-                                    spacing: 6
-                                    boundsBehavior: Flickable.StopAtBounds
-                                    model: desk.upNext
-                                    delegate: ColumnLayout {
-                                        required property var modelData
-                                        required property int index
-                                        width: upNextList.width
-                                        spacing: 2
-                                        GText {
-                                            visible: index === 0 || desk.upNext[index - 1].day !== modelData.day
-                                            text: desk.dayLabel(modelData.day).toUpperCase()
-                                            color: Glass.textMuted
-                                            font.pixelSize: Glass.fs(10)
-                                            font.letterSpacing: 1
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 8
-                                            Rectangle { Layout.preferredWidth: 2; Layout.fillHeight: true; radius: 1; color: modelData.color }
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 0
-                                                GText { font.weight: Font.Bold; Layout.fillWidth: true; text: modelData.title; color: Glass.textPrimary; elide: Text.ElideRight; font.pixelSize: Glass.fs(12) }
-                                                GText { font.weight: Font.DemiBold;
-                                                    text: modelData.allday ? "all day" : modelData.start + " – " + modelData.end
-                                                    color: Glass.textFaint
-                                                    font.pixelSize: Glass.fs(10)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // ---------------- mail: account tabs, the 5 newest (read or not; unread in bold),
-                    // hover a row for mark read / star / open
-                    UiCard {
-                        UiTitle {
-                            icon: Glass.ic.envelope; title: "Mail"
-                            context: desk.mail.unread === undefined ? "" : desk.mail.unread === 0 ? "no unread" : desk.mail.unread + " unread"
-                            GText { font.weight: Font.DemiBold; text: desk.mail.checked ? "checked " + desk.mail.checked : ""; color: Glass.textFaint; font.pixelSize: Glass.fs(10) }
-                            DeskIcon { icon: Glass.ic.refresh; tip: "Check now"; onClicked: mailProc.load() }
-                            DeskIcon { icon: Glass.ic.openOut; tip: "Open mail"; onClicked: desk.openMail() }
-                        }
-                        UiNote { visible: desk.mail.configured === false; text: "No IMAP accounts in Herald (~/.herald/conf.yaml)." }
-                        // account tabs: All, then each account with its unread count
-                        Flow {
-                            visible: (desk.mail.accounts || []).length > 1
-                            Layout.fillWidth: true
-                            spacing: 6
-                            Repeater {
-                                model: [{ id: "", name: "All", unread: desk.mail.unread, error: "" }].concat(desk.mail.accounts || [])
-                                Rectangle {
-                                    id: tab
-                                    required property var modelData
-                                    readonly property bool on: desk.mailFilter === modelData.id
-                                    implicitWidth: tabTxt.implicitWidth + 16
-                                    implicitHeight: tabTxt.implicitHeight + 6
-                                    radius: 3
-                                    color: on ? Glass.selBg : (tabArea.containsMouse ? Glass.hoverBg : "transparent")
-                                    border.width: 1
-                                    border.color: on ? Pal.primary : Glass.ctrl
-                                    UiReveal {}
-                                    GText { font.weight: Font.Bold;
-                                        id: tabTxt
-                                        anchors.centerIn: parent
-                                        text: tab.modelData.name.replace(/\s*\(.*\)$/, "") + " " + (tab.modelData.error ? "offline" : tab.modelData.unread)
-                                        color: tab.modelData.error ? Glass.red : tab.on ? Glass.textPrimary : Glass.textFaint
-                                        font.pixelSize: Glass.fs(11)
-                                    }
-                                    MouseArea { id: tabArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: desk.mailFilter = tab.modelData.id }
-                                }
-                            }
-                        }
-                        UiNote { visible: !!desk.mail.error; text: desk.mail.error || ""; color: Glass.red }
-                        UiNote { visible: desk.mailItems.length === 0 && desk.mail.unread !== undefined && !desk.mail.error; text: "No mail." }
-                        ListView {
-                            id: mailList
-                            readonly property int rowH: 36
-                            visible: count > 0
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: count * rowH + (count - 1) * spacing
-                            clip: true
-                            spacing: 6
-                            boundsBehavior: Flickable.StopAtBounds
-                            model: desk.mailItems
-                            delegate: Item {
-                                id: row
-                                required property var modelData
-                                width: mailList.width
-                                height: mailList.rowH
-                                HoverHandler { id: rowHover }
-                                Rectangle { anchors.fill: parent; anchors.leftMargin: -6; anchors.rightMargin: -6; radius: 4; color: rowHover.hovered ? Glass.hoverBg : "transparent"; UiReveal { area: row } }
-                                RowLayout {
-                                    anchors.fill: parent
-                                    spacing: 10
-                                    // sender initials
-                                    Rectangle {
-                                        Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 3
-                                        color: Glass.appColor(row.modelData.from)
-                                        GText {
-                                            anchors.centerIn: parent
-                                            text: row.modelData.from.split(/[\s@.]+/).filter(w => w).slice(0, 2).map(w => w[0].toUpperCase()).join("")
-                                            color: Glass.ink
-                                            font.pixelSize: Glass.fs(11)
-                                        }
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            GText { font.weight: row.modelData.seen ? Font.DemiBold : Font.ExtraBold; Layout.fillWidth: true; text: row.modelData.from; color: row.modelData.seen ? Glass.textBody : Glass.textPrimary; elide: Text.ElideRight; font.pixelSize: Glass.fs(12) }
-                                            Ph { weight: "bold"; visible: row.modelData.attach; icon: Glass.ic.clip; color: Glass.textMuted; size: 11}
-                                            Ph { visible: row.modelData.flagged; icon: Glass.ic.star; weight: "fill"; color: Pal.primary; size: 11}
-                                            GText { font.weight: Font.DemiBold; visible: !rowHover.hovered; text: row.modelData.time; color: Glass.textFaint; font.pixelSize: Glass.fs(10) }
-                                        }
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            GText { Layout.fillWidth: true; text: row.modelData.subject; color: row.modelData.seen ? Glass.textFaint : Glass.textMuted; elide: Text.ElideRight; font.pixelSize: Glass.fs(11) }
-                                            GText { font.weight: Font.DemiBold; visible: desk.mailFilter === "" && (desk.mail.accounts || []).length > 1; text: row.modelData.account.replace(/\s*\(.*\)$/, ""); color: Glass.textFaint; font.pixelSize: Glass.fs(10) }
-                                        }
-                                    }
-                                    // actions on hover
-                                    Row {
-                                        visible: rowHover.hovered
-                                        spacing: 10
-                                        DeskIcon { visible: !row.modelData.seen; icon: Glass.ic.check; tip: "Mark read"; onClicked: desk.mailSeen(row.modelData) }
-                                        DeskIcon { icon: Glass.ic.star; filledIcon: row.modelData.flagged; tip: row.modelData.flagged ? "Unstar" : "Star"; onClicked: desk.mailFlag(row.modelData) }
-                                        DeskIcon { icon: Glass.ic.openOut; tip: "Open"; onClicked: desk.mailOpen(row.modelData) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ================= top right: folders
-            DeskWindow {
-                screen: scr.modelData
-                anchors { top: true; right: true }
-                margins { top: 28; right: 24 }
-                Folder { name: "Downloads"; path: desk.home + "/Downloads"; icon: Glass.ic.download; tint: Pal.accents[0] }
-                Folder { name: "Documents"; path: desk.home + "/Documents"; icon: Glass.ic.fileText; tint: Pal.accents[1] }
-                Folder { name: "Nextcloud"; path: desk.home + "/Nextcloud"; icon: Glass.ic.cloudPlain; tint: Pal.accents[2] }
-                Folder { name: "Projects"; path: desk.home + "/Projects"; icon: Glass.ic.code; tint: Pal.accents[3] }
-                Folder { name: "thesis"; path: desk.home + "/Documents/thesis"; icon: Glass.ic.gradCap; tint: Pal.accents[4] }
-            }
-
-            // ================= bottom right: tasks (takes the keyboard on click)
-            DeskWindow {
-                screen: scr.modelData
-                anchors { bottom: true; right: true }
-                margins { bottom: 28; right: 24 }
-                typing: true
-                TasksCard {}
+    // widget sizes as drawn (not saved): free-spot search and the tray's drag ghost
+    property var sizes: ({})
+    function sizeOf(it) { return sizes[it.id] || { w: kinds[it.kind].size[0], h: kinds[it.kind].size[1] }; }
+    // the first free grid spot from the item's corner of the frame (tl / tr / br); heights are at
+    // least the kind's usual one, so a card still loading doesn't get a neighbour too close
+    function boxOf(o) {
+        const z = sizeOf(o);
+        return { w: z.w, h: Math.max(z.h, kinds[o.kind].size[1]) };
+    }
+    function freeSpot(screenName, area, w, h, place, except) {
+        const busy = items.filter(o => o.id !== except && onScreen(o, screenName) && o.x >= 0 && kinds[o.kind]
+                                       && (!kinds[o.kind].online || online))
+                          .map(o => Object.assign({ x: o.x, y: o.y }, boxOf(o)));
+        const fromRight = place === "tr" || place === "br", fromBottom = place === "br";
+        const x0 = snap(area.x + cell), y0 = snap(area.y + cell);
+        const x1 = area.x + area.width - cell - w, y1 = area.y + area.height - cell - h;
+        const cols = Math.max(1, Math.floor((x1 - x0) / cell) + 1), rows = Math.max(1, Math.floor((y1 - y0) / cell) + 1);
+        // column-major: fill a column top to bottom, then move one column over
+        for (let c = 0; c < cols; c++) {
+            const x = fromRight ? snap(x0 + (cols - 1 - c) * cell) : x0 + c * cell;
+            for (let r = 0; r < rows; r++) {
+                const y = fromBottom ? snap(y0 + (rows - 1 - r) * cell) : y0 + r * cell;
+                if (!busy.some(b => x < b.x + b.w + cell / 2 && b.x < x + w + cell / 2 && y < b.y + b.h + cell / 2 && b.y < y + h + cell / 2))
+                    return { x: x, y: y };
             }
         }
+        return { x: x0, y: y0 };
+    }
+    // widgets not placed yet (x < 0) take their spot in layout order, once drawn (DeskItem asks)
+    function wantPlace() { placer.restart(); }
+    Timer {
+        id: placer
+        interval: 300
+        property int waits: 0
+        onTriggered: {
+            // in layout order: wait (a little) until every waiting widget has been drawn once
+            const waiting = desk.items.filter(it => it.on && it.x < 0 && (!desk.kinds[it.kind].online || desk.online));
+            if (waiting.some(it => !desk.sizes[it.id]) && waits++ < 10) { restart(); return; }
+            waits = 0;
+            for (const it of waiting) {
+                if (!desk.sizes[it.id]) continue;
+                const scr = it.screen || desk.primaryScreen();
+                const surf = desk.surfaces.find(s => s.screenName === scr);
+                if (!surf) continue;
+                const b = desk.boxOf(it);
+                const p = desk.freeSpot(scr, surf.area, b.w, b.h, desk.kinds[it.kind].place, it.id);
+                desk.update(it.id, { x: p.x, y: p.y, screen: scr });
+            }
+        }
+    }
+
+    // ---- edit mode = the tray is open (SUPER+R)
+    property bool editing: false
+    property var trayScreen: null
+    property rect trayRect: Qt.rect(0, 0, 0, 0)     // the tray's body on its screen
+    property var surfaces: []                        // DeskSurface windows (the tray's focus grab spans them)
+    // a widget being dragged out of the tray: {entry, x, y} (pointer, tray screen coordinates)
+    property var drag: null
+    property bool parkHover: false                   // a desk widget held over the tray
+    function setEditing(v) {
+        if (v) trayScreen = shell.focusedScreen();
+        editing = v;
+        if (!v) drag = null;
+    }
+    IpcHandler {
+        target: "widgets"
+        function toggle(): void { desk.setEditing(!desk.editing); }
+        function open(): void { desk.setEditing(true); }
+        function close(): void { desk.setEditing(false); }
+    }
+    function overTray(screenName, p) {
+        return editing && trayScreen && trayScreen.name === screenName
+            && p.x >= trayRect.x && p.x < trayRect.x + trayRect.width && p.y >= trayRect.y && p.y < trayRect.y + trayRect.height;
+    }
+    // a tray entry let go at (x, y) of the tray's screen: entry = {id} (a parked widget) or {kind} (a new one)
+    function dropEntry(entry, x, y) {
+        const scr = trayScreen ? trayScreen.name : primaryScreen();
+        const k = kinds[entry.kind];
+        const sz = entry.id ? sizeOf(find(entry.id)) : { w: k.size[0], h: k.size[1] };
+        const at = { screen: scr, x: Math.max(0, snap(x - sz.w / 2)), y: Math.max(0, snap(y - Math.min(sz.h / 2, cell))) };
+        if (entry.id) update(entry.id, Object.assign({ on: true }, at));
+        else if (entry.kind === "note") add(Object.assign({ kind: "note", w: 264, h: 216, color: "yellow", text: "" }, at));
+        // the chooser is a normal window: edit mode ends so the desk drops back under the windows
+        else if (entry.kind === "folder") { chooser.at = at; chooser.running = true; setEditing(false); }
+    }
+    // a tray entry tapped: onto the desk at the first free spot
+    function placeEntry(entry, area) {
+        const k = kinds[entry.kind];
+        const sz = entry.id ? sizeOf(find(entry.id)) : { w: k.size[0], h: k.size[1] };
+        const scr = trayScreen ? trayScreen.name : primaryScreen();
+        const p = freeSpot(scr, area, sz.w, sz.h, k.place, entry.id);
+        dropEntry(entry, p.x + sz.w / 2, p.y + Math.min(sz.h / 2, cell));
+    }
+    // a new folder: which one, asked in shade-files
+    readonly property var folderIcons: ({ Downloads: "download", Documents: "fileText", Nextcloud: "cloudPlain", Projects: "code", Pictures: "image", Music: "music", Videos: "monitorPlay", Desktop: "monitor" })
+    Process {
+        id: chooser
+        property var at
+        command: ["shade-files", "--choose", "folder", "--title", "Folder for the desktop", "--accept", "Add"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let paths = [];
+                try { paths = JSON.parse(text).paths || []; } catch (e) {}
+                for (const p of paths) {
+                    const name = p.replace(/\/+$/, "").split("/").pop() || p;
+                    desk.add(Object.assign({ kind: "folder", name: name, path: p, icon: desk.folderIcons[name] || "folder" }, chooser.at));
+                    chooser.at = Object.assign({}, chooser.at, { x: chooser.at.x + 96 });
+                }
+            }
+        }
+    }
+
+    // ---- the store; its first version is the old fixed layout plus the old sticky notes
+    FileView {
+        id: file
+        path: Quickshell.env("HOME") + "/.local/share/shade/desk.json"
+        printErrors: false
+        atomicWrites: true
+        onAdapterUpdated: writeAdapter()
+        onLoadFailed: error => { if (error === FileViewError.FileNotFound) desk.migrate(); }
+        JsonAdapter {
+            id: store
+            property var items: []
+        }
+    }
+    function migrate() {
+        const out = [
+            { id: "weather", kind: "weather", on: true, x: -1, y: -1 },
+            { id: "calendar", kind: "calendar", on: true, x: -1, y: -1 },
+            { id: "mail", kind: "mail", on: true, x: -1, y: -1 },
+            { id: "tasks", kind: "tasks", on: true, x: -1, y: -1 }
+        ];
+        const home = Quickshell.env("HOME");
+        for (const f of [["Downloads", "/Downloads", "download"], ["Documents", "/Documents", "fileText"],
+                         ["Nextcloud", "/Nextcloud", "cloudPlain"], ["Projects", "/Projects", "code"],
+                         ["thesis", "/Documents/thesis", "gradCap"]])
+            out.push({ id: "folder-" + f[0], kind: "folder", on: true, x: -1, y: -1, name: f[0], path: home + f[1], icon: f[2] });
+        try {
+            for (const n of JSON.parse(oldNotes.text()).notes || [])
+                if ((n.text || "").trim())
+                    out.push({ id: "note-" + n.id, kind: "note", on: true, screen: primaryScreen(), x: snap(n.x), y: snap(n.y),
+                               w: snap(n.w), h: snap(n.h), color: n.color, text: n.text });
+        } catch (e) {}
+        Quickshell.execDetached(["mkdir", "-p", home + "/.local/share/shade"]);
+        store.items = out;
+    }
+    FileView {
+        id: oldNotes
+        path: Quickshell.env("HOME") + "/.local/share/shade/stickies.json"
+        blockLoading: true
+        printErrors: false
+    }
+
+    // the tray (SUPER+R) and the desk on every screen
+    readonly property var self: desk      // `desk: desk` inside them would bind their own property to itself
+    DeskTray { desk: self }
+    Variants {
+        model: Quickshell.screens
+        DeskSurface { desk: self }
     }
 }

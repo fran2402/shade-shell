@@ -32,6 +32,7 @@ ShellRoot {
     property alias server: server
     readonly property var colorPicker: colorPicker  // sticky notes borrow it for a custom colour
     readonly property var popovers: pops     // Shot.qml suspends the bar popovers while it selects
+    readonly property var osk: oskBoard      // the bar's keyboard module toggles it
     readonly property var shotTool: shotUtil // TwoFa.qml borrows its region selection for QR codes
 
     // ---- calendar state (data from scripts/events.py) ----
@@ -378,9 +379,15 @@ ShellRoot {
         shell: root
     }
 
-    // desktop widgets on the wallpaper: weather, calendar, mail (see Desk.qml)
+    // desktop widgets on a grid, the widget tray (SUPER+R) and edit mode (see Desk.qml)
     Desk {
         id: desk
+        shell: root
+    }
+
+    // on-screen keyboard for the touchscreen (SUPER+ALT+K, the bar's keyboard module; see Osk.qml)
+    Osk {
+        id: oskBoard
         shell: root
     }
 

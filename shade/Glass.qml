@@ -366,6 +366,18 @@ Singleton {
         sunDim: ["\ue474", "\ue474", "\ue475"],   // sun-dim
         trophy: ["\ue67e", "\ue67e", "\ue67f"],   // trophy
         stocks: ["\ue156", "\ue156", "\ue157"],   // chart-line-up
-        coins: ["\ue78e", "\ue78e", "\ue78f"]  // coins
+        coins: ["\ue78e", "\ue78e", "\ue78f"],  // coins
+        // desk widgets (DeskTray) and the on-screen keyboard (Osk)
+        trash: ["\ue4a6", "\ue4a6", "\ue4a7"],   // trash
+        minus: ["\ue32a", "\ue32a", "\ue32b"],   // minus
+        backspace: ["\ue0ae", "\ue0ae", "\ue0af"],   // backspace
+        shift: ["\ue52e", "\ue52e", "\ue52f"],   // arrow-fat-up
+        capsLock: ["\ue522", "\ue522", "\ue523"],   // arrow-fat-line-up
+        split: ["\ue870", "\ue870", "\ue871"],   // square-split-horizontal
+        move: ["\ue0a4", "\ue0a4", "\ue0a5"],   // arrows-out-cardinal
+        command: ["\ue1c4", "\ue1c4", "\ue1c5"],   // command
+        noteBlank: ["\ue34a", "\ue34a", "\ue34b"],   // note-blank
+        folderPlus: ["\ue25e", "\ue25e", "\ue25f"],   // folder-simple-plus
+        rows: ["\ue5a2", "\ue5a2", "\ue5a3"]   // rows
     })
 }
