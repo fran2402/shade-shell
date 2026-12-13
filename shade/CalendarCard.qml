@@ -4,36 +4,54 @@ import QtQuick.Layouts
 // Calendar widget (Desk.qml): the date and month on the left, up next (scrolls) on the right.
 // A click opens the shade.
 UiCard {
+    id: cal
     required property var desk
+
+    // resized (UiCard.limit): up next beside the month when wide, under it when narrow and tall
+    // enough, else left out; the month grid goes when even that is too tall
+    readonly property bool wide: width >= 340
+    readonly property bool showMonth: room >= head.implicitHeight + 6 + month.implicitHeight
+    readonly property real leftH: head.implicitHeight + (showMonth ? 6 + month.implicitHeight : 0)
+    readonly property bool showNext: wide || room >= leftH + 16 + 70
 
     clickable: true
     onClicked: desk.shell.setOpen(true)
-    RowLayout {
+    GridLayout {
         Layout.fillWidth: true
-        spacing: 16
+        Layout.fillHeight: cal.limit > 0
+        columns: cal.wide ? 2 : 1
+        columnSpacing: 16
+        rowSpacing: 16
         ColumnLayout {
             id: calLeft
             Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: 150
-            Layout.fillWidth: false     // layouts fill by default; leave the rest to up next
+            Layout.preferredWidth: cal.wide && cal.showNext ? 150 : -1
+            Layout.fillWidth: !(cal.wide && cal.showNext)     // beside up next: leave it the rest
             spacing: 0
-            GText { text: Qt.formatDate(desk.now, "dddd").toUpperCase(); color: Pal.primary; font.pixelSize: Glass.fs(11); font.letterSpacing: 11 * 0.16 }
-            RowLayout {
-                spacing: 8
-                GText { text: desk.now.getDate(); color: Glass.textPrimary; font.pixelSize: Glass.fs(34); font.weight: Font.ExtraBold }
-                GText {
-                    Layout.fillWidth: true
-                    text: desk.todayCount === 0 ? "No events today" : desk.todayCount + (desk.todayCount === 1 ? " event today" : " events today")
-                    color: Glass.textMuted
-                    font.pixelSize: Glass.fs(11)
-                    wrapMode: Text.Wrap
+            ColumnLayout {
+                id: head
+                spacing: 0
+                GText { text: Qt.formatDate(desk.now, "dddd").toUpperCase(); color: Pal.primary; font.pixelSize: Glass.fs(11); font.letterSpacing: 11 * 0.16 }
+                RowLayout {
+                    spacing: 8
+                    GText { text: desk.now.getDate(); color: Glass.textPrimary; font.pixelSize: Glass.fs(34); font.weight: Font.ExtraBold }
+                    GText {
+                        Layout.fillWidth: true
+                        text: desk.todayCount === 0 ? "No events today" : desk.todayCount + (desk.todayCount === 1 ? " event today" : " events today")
+                        color: Glass.textMuted
+                        font.pixelSize: Glass.fs(11)
+                        wrapMode: Text.Wrap
+                    }
                 }
             }
-            MonthGrid { Layout.fillWidth: true; Layout.topMargin: 6; shell: desk.shell }
+            MonthGrid { id: month; visible: cal.showMonth; Layout.fillWidth: true; Layout.topMargin: 6; shell: desk.shell }
         }
         ColumnLayout {
+            visible: cal.showNext
             Layout.fillWidth: true
             Layout.fillHeight: true
+            // stacked under the month without a fixed height: a few events' worth
+            Layout.preferredHeight: !cal.wide && cal.limit <= 0 ? 150 : -1
             spacing: 6
             UiNote { visible: !!desk.events.error; text: desk.events.error || ""; color: Glass.red }
             UiNote { visible: !desk.events.error && desk.upNext.length === 0; text: "Nothing in the next week" }

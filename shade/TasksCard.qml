@@ -81,50 +81,61 @@ UiCard {
         MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: input.forceActiveFocus() }
     }
 
-    ColumnLayout {
+    // resized (UiCard.limit): the list scrolls in what is left
+    Flickable {
         Layout.fillWidth: true
-        spacing: 2
-        Repeater {
-            model: tl.tasks
-            Rectangle {
-                id: row
-                required property var modelData
-                required property int index
-                Layout.fillWidth: true
-                implicitHeight: Math.max(30, label.implicitHeight + 12)
-                radius: 4
-                color: hover.hovered ? Glass.hoverBg : "transparent"
-                UiReveal {}
-                HoverHandler { id: hover }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 8
-                    anchors.rightMargin: 8
-                    spacing: 10
-                    Rectangle {   // checkbox (design v2: radius 2)
-                        Layout.preferredWidth: 16
-                        Layout.preferredHeight: 16
-                        radius: 2
-                        color: row.modelData.done ? Pal.primary : "transparent"
-                        border.width: row.modelData.done ? 0 : 1
-                        border.color: box.containsMouse ? Pal.primary : Glass.ctrl
-                        Ph { anchors.centerIn: parent; visible: row.modelData.done; icon: Glass.ic.check; weight: "bold"; size: 11; color: Pal.primaryInk }
-                        MouseArea { id: box; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tl.toggle(row.index) }
-                    }
-                    GText {
-                        id: label
-                        Layout.fillWidth: true
-                        text: row.modelData.text
-                        color: row.modelData.done ? Glass.textFaint : Glass.textPrimary
-                        font.weight: row.modelData.done ? Font.DemiBold : Font.DemiBold
-                        font.strikeout: row.modelData.done
-                        wrapMode: Text.Wrap
-                    }
-                    Ph {
-                        opacity: hover.hovered ? 1 : 0
-                        icon: Glass.ic.x; weight: "bold"; size: 12
-                        color: rm.containsMouse ? Glass.red : Glass.textFaint
-                        MouseArea { id: rm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tl.remove(row.index) }
+        Layout.fillHeight: tl.limit > 0
+        Layout.preferredHeight: tl.limit > 0 ? -1 : taskList.implicitHeight
+        contentHeight: taskList.implicitHeight
+        clip: tl.limit > 0
+        interactive: contentHeight > height
+        boundsBehavior: Flickable.StopAtBounds
+        ColumnLayout {
+            id: taskList
+            width: parent.width
+            spacing: 2
+            Repeater {
+                model: tl.tasks
+                Rectangle {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    implicitHeight: Math.max(30, label.implicitHeight + 12)
+                    radius: 4
+                    color: hover.hovered ? Glass.hoverBg : "transparent"
+                    UiReveal {}
+                    HoverHandler { id: hover }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 10
+                        Rectangle {   // checkbox (design v2: radius 2)
+                            Layout.preferredWidth: 16
+                            Layout.preferredHeight: 16
+                            radius: 2
+                            color: row.modelData.done ? Pal.primary : "transparent"
+                            border.width: row.modelData.done ? 0 : 1
+                            border.color: box.containsMouse ? Pal.primary : Glass.ctrl
+                            Ph { anchors.centerIn: parent; visible: row.modelData.done; icon: Glass.ic.check; weight: "bold"; size: 11; color: Pal.primaryInk }
+                            MouseArea { id: box; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tl.toggle(row.index) }
+                        }
+                        GText {
+                            id: label
+                            Layout.fillWidth: true
+                            text: row.modelData.text
+                            color: row.modelData.done ? Glass.textFaint : Glass.textPrimary
+                            font.weight: row.modelData.done ? Font.DemiBold : Font.DemiBold
+                            font.strikeout: row.modelData.done
+                            wrapMode: Text.Wrap
+                        }
+                        Ph {
+                            opacity: hover.hovered ? 1 : 0
+                            icon: Glass.ic.x; weight: "bold"; size: 12
+                            color: rm.containsMouse ? Glass.red : Glass.textFaint
+                            MouseArea { id: rm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tl.remove(row.index) }
+                        }
                     }
                 }
             }

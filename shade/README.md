@@ -95,7 +95,12 @@ move it (it snaps; an outline shows where it lands), drag it onto the tray or ta
 take it off the desk, drag (or tap) a tray entry to put it back. Weather, calendar, mail and
 tasks exist once; new sticky notes and folders come out of the tray endlessly (a new folder asks
 which one in `shade-files --choose folder`). Parked notes and folders keep their contents; the bin
-in the tray deletes them (tap twice). Esc, or a tap on the empty backdrop, ends editing.
+in the tray deletes them (tap twice). Esc, or a tap on the empty backdrop, ends editing. In edit mode every widget also has a resize handle (bottom-right corner;
+double tap = its own size again). Cards show what fits: weather keeps now, then the next days,
+the 12-hour graph, rain and conditions (those need ≥ 330 px of width); the calendar puts up next
+beside the month when wide, under it when narrow and tall, and drops the month when short; mail
+shows as many messages as fit; tasks scroll; folders scale. The weather's ↻ beside the place looks
+the location up again (`weather.py --relocate`).
 The positions below are the first layout (from the old fixed corners); each is placed at the
 first free grid spot from its corner until you move it.
 

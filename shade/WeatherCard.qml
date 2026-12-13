@@ -10,6 +10,17 @@ UiCard {
     id: card
     property var w: ({})
     property var rain: ({})
+    property bool relocatable: false        // the desk: a button looks the location up again
+    property bool relocating: false
+    signal relocate()
+
+    // resized (UiCard.limit): sections by priority — now, the next days, the 12-hour graph, rain and
+    // conditions — while they fit; the conditions column needs the width
+    readonly property real gapH: 2 * 9 + 1                 // spacing around a divider
+    readonly property bool showDays: room >= nowRow.implicitHeight + gapH + daysCol.implicitHeight
+    readonly property bool showGraph: showDays && room >= nowRow.implicitHeight + 2 * gapH + daysCol.implicitHeight + hours.implicitHeight
+    readonly property bool showRain: showGraph && room >= nowRow.implicitHeight + 3 * gapH + daysCol.implicitHeight + hours.implicitHeight + rainRow.implicitHeight
+    readonly property bool showConditions: width >= 330
 
     Layout.preferredWidth: 372
 
@@ -34,13 +45,20 @@ UiCard {
 
         // ---- now: place and temperature left, conditions right
         RowLayout {
+            id: nowRow
             Layout.fillWidth: true
             ColumnLayout {
                 spacing: 0
                 RowLayout {
                     spacing: 6
-                    GText { font.weight: Font.Bold; text: card.w.place || ""; color: Glass.textPrimary }
+                    GText { font.weight: Font.Bold; text: card.relocating ? "locating…" : card.w.place || ""; color: Glass.textPrimary }
                     Ph { weight: "bold"; icon: Glass.ic.here; color: Glass.textPrimary; size: 11}
+                    DeskIcon {
+                        visible: card.relocatable && !card.relocating
+                        icon: Glass.ic.refresh
+                        tip: "Find my location again"
+                        onClicked: card.relocate()
+                    }
                 }
                 GText { text: card.w.temp + "°"; color: Glass.textPrimary; font.pixelSize: Glass.fs(34); font.weight: Font.ExtraBold }
             }
@@ -53,10 +71,12 @@ UiCard {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Glass.divider }
+        Rectangle { visible: card.showGraph; Layout.fillWidth: true; Layout.preferredHeight: 1; color: Glass.divider }
 
         // ---- next 12 hours' temperature
         MetricGraph {
+            id: hours
+            visible: card.showGraph
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
             values: card.steps.map(s => s.temp)
@@ -67,10 +87,12 @@ UiCard {
             marks: Curve.skyMarks(card.w.marks, Glass.ic, Pal.primary, Glass.textBody)
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Glass.divider }
+        Rectangle { visible: card.showDays; Layout.fillWidth: true; Layout.preferredHeight: 1; color: Glass.divider }
 
         // ---- next days
         ColumnLayout {
+            id: daysCol
+            visible: card.showDays
             Layout.fillWidth: true
             spacing: 3
             Repeater {
@@ -109,10 +131,12 @@ UiCard {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Glass.divider }
+        Rectangle { visible: card.showRain; Layout.fillWidth: true; Layout.preferredHeight: 1; color: Glass.divider }
 
         // ---- rain in the next hour (5-minute steps) and the conditions beside it
         RowLayout {
+            id: rainRow
+            visible: card.showRain
             Layout.fillWidth: true
             spacing: 12
 
@@ -139,10 +163,11 @@ UiCard {
                 }
             }
 
-            Rectangle { Layout.preferredWidth: 1; Layout.fillHeight: true; color: Glass.divider }
+            Rectangle { visible: card.showConditions; Layout.preferredWidth: 1; Layout.fillHeight: true; color: Glass.divider }
 
             // conditions now
             ColumnLayout {
+                visible: card.showConditions
                 Layout.preferredWidth: 120
                 Layout.maximumWidth: 120
                 Layout.alignment: Qt.AlignTop
@@ -167,4 +192,5 @@ UiCard {
             }
         }
     }
+    Item { Layout.fillHeight: true }       // resized taller than the content: the rest stays at the bottom
 }

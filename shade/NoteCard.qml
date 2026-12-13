@@ -25,6 +25,8 @@ Rectangle {
     // live size while resizing; saved (snapped) on release
     property real pw: it.w || 264
     property real ph: it.h || 216
+    // a size from elsewhere (the desk's edit-mode corner) replaces the local one
+    onItChanged: { pw = it.w || 264; ph = it.h || 216; }
     implicitWidth: Math.round(pw)
     implicitHeight: Math.round(ph)
     function saveSize() {

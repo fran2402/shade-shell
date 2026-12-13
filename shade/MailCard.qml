@@ -1,12 +1,19 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Mail widget (Desk.qml): account tabs, the 5 newest (read or not; unread in bold);
-// hover a row for mark read / star / open.
+// Mail widget (Desk.qml): account tabs, the newest (read or not; unread in bold): 5, or as
+// many as fit when resized; hover a row for mark read / star / open.
 UiCard {
+    id: mc
     required property var desk
+    // rows that fit under the title (and tabs) when resized
+    readonly property int rows: limit > 0
+        ? Math.max(1, Math.floor((room - title.implicitHeight - 10 - (tabs.visible ? tabs.implicitHeight + 10 : 0) + 6) / (36 + 6)))
+        : 5
+    readonly property var items: desk.mailItems.slice(0, rows)
 
     UiTitle {
+        id: title
         icon: Glass.ic.envelope; title: "Mail"
         context: desk.mail.unread === undefined ? "" : desk.mail.unread === 0 ? "no unread" : desk.mail.unread + " unread"
         GText { font.weight: Font.DemiBold; text: desk.mail.checked ? "checked " + desk.mail.checked : ""; color: Glass.textFaint; font.pixelSize: Glass.fs(10) }
@@ -16,6 +23,7 @@ UiCard {
     UiNote { visible: desk.mail.configured === false; text: "No IMAP accounts in Herald (~/.herald/conf.yaml)." }
     // account tabs: All, then each account with its unread count
     Flow {
+        id: tabs
         visible: (desk.mail.accounts || []).length > 1
         Layout.fillWidth: true
         spacing: 6
@@ -44,7 +52,7 @@ UiCard {
         }
     }
     UiNote { visible: !!desk.mail.error; text: desk.mail.error || ""; color: Glass.red }
-    UiNote { visible: desk.mailItems.length === 0 && desk.mail.unread !== undefined && !desk.mail.error; text: "No mail." }
+    UiNote { visible: mc.items.length === 0 && desk.mail.unread !== undefined && !desk.mail.error; text: "No mail." }
     ListView {
         id: mailList
         readonly property int rowH: 36
@@ -54,7 +62,7 @@ UiCard {
         clip: true
         spacing: 6
         boundsBehavior: Flickable.StopAtBounds
-        model: desk.mailItems
+        model: mc.items
         delegate: Item {
             id: row
             required property var modelData
@@ -105,4 +113,5 @@ UiCard {
             }
         }
     }
+    Item { Layout.fillHeight: true }       // resized taller than the content: the rest stays at the bottom
 }

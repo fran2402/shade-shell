@@ -21,6 +21,23 @@ Item {
     property bool dragging: false
     property bool parking: false            // over the tray: let go to take it off the desk
 
+    // ---- size: the saved one (w, h; none = the widget's own), live while the corner is dragged.
+    // Cards fit their content to it (UiCard.limit); a folder scales.
+    property real rw: 0
+    property real rh: 0
+    readonly property real wantW: rw > 0 ? rw : (it.w || 0)
+    readonly property real wantH: rh > 0 ? rh : (it.h || 0)
+    readonly property bool isFolder: it.kind === "folder"
+    function resizeTo(w, h) {
+        const mn = kind.min || [96, 72], mx = kind.max || [area.width, area.height];
+        rw = Math.max(mn[0], Math.min(mx[0], w));
+        rh = isFolder ? rw * 72 / 76 : Math.max(mn[1], Math.min(mx[1], h));
+    }
+    function resizeEnd() {
+        if (rw > 0) desk.update(itemId, { w: desk.snap(rw), h: isFolder ? undefined : desk.snap(rh) });
+        rw = 0; rh = 0;
+    }
+
     visible: shown && it.x >= 0
     // kept on the screen (a layout from a bigger screen)
     x: Math.max(0, Math.min(surface.width - width, it.x || 0)) + dx
@@ -65,12 +82,37 @@ Item {
         sourceComponent: ({ weather: weatherC, calendar: calendarC, mail: mailC, tasks: tasksC,
                             folder: folderC, note: noteC })[di.it.kind] || null
     }
-    Component { id: weatherC; WeatherCard { width: 372; w: di.desk.weather; rain: di.desk.rain } }
-    Component { id: calendarC; CalendarCard { width: 372; desk: di.desk } }
-    Component { id: mailC; MailCard { width: 372; desk: di.desk } }
-    Component { id: tasksC; TasksCard { width: 320 } }
-    Component { id: folderC; Folder { name: di.it.name || ""; path: di.it.path || ""; icon: Glass.ic[di.it.icon] || Glass.ic.folder } }
-    Component { id: noteC; NoteCard { desk: di.desk; itemId: di.itemId; host: di } }
+    Component {
+        id: weatherC
+        WeatherCard {
+            width: di.wantW || 372; limit: di.wantH
+            w: di.desk.weather; rain: di.desk.rain
+            relocatable: true; relocating: di.desk.relocating
+            onRelocate: di.desk.relocateWeather()
+        }
+    }
+    Component { id: calendarC; CalendarCard { width: di.wantW || 372; limit: di.wantH; desk: di.desk } }
+    Component { id: mailC; MailCard { width: di.wantW || 372; limit: di.wantH; desk: di.desk } }
+    Component { id: tasksC; TasksCard { width: di.wantW || 320; limit: di.wantH } }
+    Component {
+        id: folderC
+        Item {
+            readonly property real s: di.wantW > 0 ? di.wantW / 76 : 1
+            width: Math.round(76 * s); height: Math.round(72 * s)
+            Folder {
+                scale: parent.s; transformOrigin: Item.TopLeft
+                name: di.it.name || ""; path: di.it.path || ""; icon: Glass.ic[di.it.icon] || Glass.ic.folder
+            }
+        }
+    }
+    Component {
+        id: noteC
+        NoteCard {
+            desk: di.desk; itemId: di.itemId; host: di
+            width: di.rw > 0 ? di.rw : implicitWidth
+            height: di.rh > 0 ? di.rh : implicitHeight
+        }
+    }
 
     // ---- where it will land
     Rectangle {
@@ -115,6 +157,34 @@ Item {
             anchors.margins: -6
             cursorShape: Qt.PointingHandCursor
             onClicked: di.desk.park(di.itemId)
+        }
+    }
+    // resize from the corner (snaps to the grid on release); a double tap gives back the widget's own size
+    Rectangle {
+        z: 6
+        visible: di.desk.editing && !di.dragging
+        x: parent.width - width * 2 / 3; y: parent.height - height * 2 / 3
+        width: 26; height: 26; radius: 13
+        color: sizer.pressed ? Pal.primary : Glass.panelSolid
+        border.width: Glass.borderWidth
+        border.color: Glass.border
+        Ph { anchors.centerIn: parent; icon: Glass.ic.resize; rotation: 90; size: 13; color: sizer.pressed ? Pal.primaryInk : Glass.textPrimary }
+        MouseArea {
+            id: sizer
+            anchors.fill: parent
+            anchors.margins: -6
+            preventStealing: true
+            cursorShape: Qt.SizeFDiagCursor
+            property point start
+            property size from
+            onPressed: m => { start = mapToItem(null, m.x, m.y); from = Qt.size(di.width, di.height); }
+            onPositionChanged: m => {
+                if (!pressed) return;
+                const p = mapToItem(null, m.x, m.y);
+                di.resizeTo(from.width + p.x - start.x, from.height + p.y - start.y);
+            }
+            onReleased: di.resizeEnd()
+            onDoubleClicked: { di.rw = 0; di.rh = 0; di.desk.update(di.itemId, { w: undefined, h: undefined }); }
         }
     }
 }

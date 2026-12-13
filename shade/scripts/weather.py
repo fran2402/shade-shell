@@ -17,10 +17,12 @@ and moonsets inside those 12 hours; `at` is where, in steps from the first (frac
 `code` is an icon key (sun, moon, partly, partlyNight, cloud, fog, rain, snow, storm).
 The location is looked up once from your connection (ipapi.co) and cached in
 ~/.cache/shade/place.json; edit that file ({"lat", "lon", "name"}) to pin another place.
+`weather.py --relocate` looks it up again (the weather widget's locate button).
 """
 import json
 import math
 import os
+import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -43,6 +45,11 @@ def fetch(url):
 
 
 def place():
+    if "--relocate" in sys.argv:
+        try:
+            os.remove(CACHE)
+        except OSError:
+            pass
     try:
         with open(CACHE) as f:
             return json.load(f)

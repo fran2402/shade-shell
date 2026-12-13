@@ -32,7 +32,7 @@ Scope {
     // ---- mail: which account's tab is open, and the actions (scripts/mail.py seen / flag);
     // the change shows at once, then the next check confirms it
     property string mailFilter: ""
-    readonly property var mailItems: (mail.recent || []).filter(it => !mailFilter || it.acct === mailFilter).slice(0, 5)
+    readonly property var mailItems: (mail.recent || []).filter(it => !mailFilter || it.acct === mailFilter)   // MailCard shows what fits
     function mailAct(args) { Quickshell.execDetached(["python3", shell.dir + "/scripts/mail.py"].concat(args)); mailRecheck.restart(); }
     function mailSeen(it) {
         mailAct(["seen", it.acct, it.uid]);
@@ -75,8 +75,9 @@ Scope {
     component Json: Process {
         id: p
         property string script
+        property var args: []
         signal loaded(var data)
-        command: ["python3", desk.shell.dir + "/scripts/" + script]
+        command: ["python3", desk.shell.dir + "/scripts/" + script].concat(args)
         stdout: StdioCollector {
             onStreamFinished: { try { p.loaded(JSON.parse(text)); } catch (e) {} }
         }
@@ -104,12 +105,25 @@ Scope {
     // a failed refresh (e.g. open-meteo answering 503) keeps the last forecast and retries in 2 min
     Json {
         id: weatherProc; script: "weather.py"
+        // no answer at all (a crash): don't stay "locating…"
+        onExited: if (desk.relocating) relocateGiveUp.restart()
         onLoaded: d => {
+            if (args.length) { args = []; desk.relocating = false; rainProc.load(); }
             if (d.error && desk.weather.temp !== undefined) { weatherRetry.restart(); return; }
             desk.weather = d;
             if (d.error) weatherRetry.restart();
         }
     }
+    // the weather widget's locate button: look the place up again (weather.py --relocate), then the rain
+    property bool relocating: false
+    function relocateWeather() {
+        if (relocating) return;
+        relocating = true;
+        weatherProc.running = false;
+        weatherProc.args = ["--relocate"];
+        weatherProc.load();
+    }
+    Timer { id: relocateGiveUp; interval: 1500; onTriggered: { weatherProc.args = []; desk.relocating = false; } }
     Timer { id: weatherRetry; interval: 2 * 60000; onTriggered: if (desk.online) weatherProc.load() }
     Json { id: mailProc; script: "mail.py"; onLoaded: d => desk.mail = d }
     Json {
@@ -146,12 +160,12 @@ Scope {
     function snap(v) { return Math.round(v / cell) * cell; }
     readonly property var items: store.items || []
     readonly property var kinds: ({
-        weather: { name: "Weather", icon: "wPartly", once: true, online: true, size: [372, 480], place: "tl" },
-        calendar: { name: "Calendar", icon: "calendar", once: true, online: true, size: [372, 220], place: "tl" },
-        mail: { name: "Mail", icon: "envelope", once: true, online: true, size: [372, 400], place: "tl" },
-        tasks: { name: "Tasks", icon: "listChecks", once: true, size: [320, 200], place: "br" },
-        folder: { name: "Folder", icon: "folderPlus", size: [76, 72], place: "tr" },
-        note: { name: "Sticky note", icon: "noteBlank", size: [264, 216], place: "tl" }
+        weather: { name: "Weather", icon: "wPartly", once: true, online: true, size: [372, 480], min: [264, 96], place: "tl" },
+        calendar: { name: "Calendar", icon: "calendar", once: true, online: true, size: [372, 220], min: [192, 96], place: "tl" },
+        mail: { name: "Mail", icon: "envelope", once: true, online: true, size: [372, 400], min: [264, 96], place: "tl" },
+        tasks: { name: "Tasks", icon: "listChecks", once: true, size: [320, 200], min: [216, 96], place: "br" },
+        folder: { name: "Folder", icon: "folderPlus", size: [76, 72], min: [48, 45], max: [192, 182], place: "tr" },
+        note: { name: "Sticky note", icon: "noteBlank", size: [264, 216], min: [192, 120], place: "tl" }
     })
     // note tints for the frosted glass: saturated, so a thin layer of them still reads as the colour
     readonly property var noteColors: ({
