@@ -149,6 +149,16 @@ ShellRoot {
     }
     Timer { id: samplerRetry; interval: 10000; onTriggered: sampler.running = true }
 
+    // swipes in from a touchpad's or touchscreen's edges (scripts/gestures.py): spotlight, music, Claude, phone.
+    // It exits when it can't read them (scripts/install-gestures.sh not run): try again
+    Process {
+        id: gestures
+        running: true
+        command: ["python3", root.dir + "/scripts/gestures.py"]
+        onExited: gesturesRetry.restart()
+    }
+    Timer { id: gesturesRetry; interval: 30000; onTriggered: gestures.running = true }
+
     // a CPU / RAM / power sample every 5 min for the 24 h graphs (battery popover)
     Timer {
         interval: 5 * 60000; repeat: true; running: true; triggeredOnStart: true

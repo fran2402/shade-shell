@@ -91,6 +91,7 @@ EdgePopup {
     IpcHandler {
         target: tp.cls.replace(/^shade-/, "")
         function toggle(): void { tp.toggle(); }
+        function show(): void { tp.open = true; }
         function hide(): void { tp.open = false; }
     }
 }

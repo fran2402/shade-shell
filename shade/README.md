@@ -165,6 +165,22 @@ layout can't type (accents) go through wtype.
   Home / End / PgUp / PgDn on the arrows, ` ~ on Esc. Backspace, Delete, Space and arrows repeat.
 - Multi-touch: every finger is tracked, so rolled two-thumb typing keeps every key.
 
+## Gestures (scripts/gestures.py, hypr/gestures.lua)
+
+Turn them on with `scripts/install-gestures.sh` (asks for sudo once; `--remove` undoes it).
+
+- Swipe in with one finger from an edge of the touchpad, or of a tablet's touchscreen:
+  bottom → spotlight search · bottom-left corner → music · right edge, top half → Claude Code ·
+  right edge, lower half → phone (each from the edge its panel grows out of).
+  `scripts/gestures.py` (started by shell.qml) reads the touch devices' raw events without
+  grabbing them; the installer's udev rule (`scripts/70-shade-touch.rules`, uaccess, touchpads and
+  touchscreens only) gives the seat user read access. Until then it exits and shell.qml retries
+  every 30 s. A touchscreen's edges are its raw axes, so on a rotated screen they don't turn with it.
+- Windows (Hyprland Lua config; the installer links `hypr/gestures.lua` into `~/.config/hypr` and
+  loads it from hyprland.lua): press and hold, then move → the window moves · double tap a
+  window's top-right corner → close · top-left corner → fullscreen (again → back). Clicks still
+  reach the app. These are pointer binds: a touchpad or mouse, not a touchscreen's touches.
+
 ## Live metrics (scripts/sampler.py)
 
 Started by `shell.qml` (one copy, via a lock; retried if it exits). Every 2 s it writes

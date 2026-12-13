@@ -1,0 +1,6 @@
+# Lets the logged-in seat user read touchpads' and touchscreens' raw events, for scripts/gestures.py
+# (the swipes in from their edges). Touch devices only: no keyboard, so nothing typed can be read.
+# Installed by scripts/install-gestures.sh. 70: before systemd's 73-seat-late.rules, which turns the
+# uaccess tag into the user's ACL.
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", TAG+="uaccess"
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", TAG+="uaccess"
